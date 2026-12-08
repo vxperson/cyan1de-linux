@@ -78,6 +78,9 @@ hyprpolkitagent
 upower
 power-profiles-daemon
 
+# System information
+fastfetch
+
 # Theme, fonts and icons
 adw-gtk-theme
 adwaita-icon-theme
