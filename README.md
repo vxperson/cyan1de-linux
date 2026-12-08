@@ -29,7 +29,7 @@ repositories; the resulting image is fully offline.
 - Default applications: Alacritty, Nautilus, Firefox, GNOME Text Editor, Loupe,
   Papers
 - The cyan1de default theme, unified + wrap top bar, and the `eclipse` wallpaper
-- `fastfetch` with the Cyan1de crescent logo and branded OS name
+- `fastfetch` with the Cyan1de logo and branded OS name
 - Live user `live`, autologin on tty1, `start-hyprland`
 
 ## Live ISO differences

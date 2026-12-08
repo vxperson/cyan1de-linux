@@ -1,6 +1,6 @@
 // Cyan1de Linux fastfetch defaults.
 // Logo: /usr/share/cyan1de/fastfetch/logo.txt
-// Color placeholders: $1 = accent cyan, $2 = moon gold.
+// $1-$9 are the wallpaper-blue gradient, light at the top to deep at the bottom.
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
 
@@ -9,8 +9,15 @@
         "source": "/usr/share/cyan1de/fastfetch/logo.txt",
         "padding": { "left": 2, "right": 6 },
         "color": {
-            "1": "#7cc7f5",
-            "2": "#f5c97c"
+            "1": "#7fa6cc",
+            "2": "#739ac1",
+            "3": "#678fb6",
+            "4": "#5b84ab",
+            "5": "#4e78a0",
+            "6": "#426c94",
+            "7": "#366189",
+            "8": "#2a567e",
+            "9": "#1e4a73"
         }
     },
 
