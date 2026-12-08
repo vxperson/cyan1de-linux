@@ -25,6 +25,12 @@ cat > /etc/issue <<'BRAND'
 Cyan1de Linux \r (\l)
 BRAND
 
+# Generate the locale used by locale.conf.
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+    locale-gen
+fi
+
 # Passwordless administration in the live session.
 printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/10-live
 chmod 0440 /etc/sudoers.d/10-live

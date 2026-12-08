@@ -8,6 +8,7 @@ amd-ucode
 mkinitcpio
 mkinitcpio-archiso
 squashfs-tools
+syslinux
 archlinux-keyring
 pacman-mirrorlist
 sudo
@@ -19,6 +20,7 @@ systemd-sysvcompat
 util-linux
 iproute2
 nftables
+iptables
 e2fsprogs
 dosfstools
 parted
