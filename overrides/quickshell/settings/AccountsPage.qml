@@ -44,7 +44,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 label: I18n.t("acc.fullname")
                 value: root.app.accountFullName
-                placeholder: "Optional"
+                placeholder: I18n.t("acc.optional")
                 monoValue: false
                 onEdited: value => {
                     root.app.accountFullName = value;
@@ -96,7 +96,7 @@ ColumnLayout {
                     primary: true
                     onClicked: {
                         if (root.app.accountPassword.length === 0) {
-                            root.app.setStatus("Enter a password first", Theme.yellow);
+                            root.app.setStatus(I18n.t("acc.enter_password"), Theme.yellow);
                             return;
                         }
                         hashProc.running = false;
@@ -112,7 +112,7 @@ ColumnLayout {
                         root.app.accountPasswordHash = "";
                         root.app.accountPassword = "";
                         root.app.saveDistro();
-                        root.app.setStatus("Password cleared", Theme.yellow);
+                        root.app.setStatus(I18n.t("acc.password_cleared"), Theme.yellow);
                     }
                 }
 
@@ -164,20 +164,20 @@ ColumnLayout {
             onStreamFinished: {
                 const hash = String(text).trim();
                 if (hash.length === 0) {
-                    root.app.setStatus("Could not hash the password", Theme.red);
+                    root.app.setStatus(I18n.t("acc.hash_failed"), Theme.red);
                     return;
                 }
                 root.app.accountPasswordHash = hash;
                 root.app.accountPassword = "";
                 root.app.saveDistro();
-                root.app.setStatus("Password set for " + root.app.accountUsername,
-                    Theme.green);
+                root.app.setStatus(I18n.t("acc.password_set_for")
+                    + root.app.accountUsername, Theme.green);
             }
         }
 
         onExited: function (exitCode) {
             if (exitCode !== 0)
-                root.app.setStatus("Could not hash the password", Theme.red);
+                root.app.setStatus(I18n.t("acc.hash_failed"), Theme.red);
         }
     }
 }

@@ -4420,7 +4420,7 @@ ShellRoot {
 
                     SettingsButton {
                         icon: "󰄲"
-                        text: root.confirmReset ? "Confirm reset" : "Reset"
+                        text: root.confirmReset ? I18n.t("reset") + "?" : I18n.t("reset")
                         danger: true
                         tooltip: "Restore the shipped defaults (requires a second click)"
                         onClicked: root.handleReset()
@@ -4428,7 +4428,7 @@ ShellRoot {
 
                     SettingsButton {
                         icon: "󰄬"
-                        text: "Apply"
+                        text: I18n.t("apply")
                         primary: true
                         tooltip: "Write Hyprland settings and reload the compositor"
                         onClicked: root.applyAll()

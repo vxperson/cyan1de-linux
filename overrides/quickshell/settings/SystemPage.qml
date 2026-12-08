@@ -36,7 +36,7 @@ ColumnLayout {
     function cpuValue() {
         const cpu = root.info.cpu || "—";
         const cores = root.info.cores || "";
-        return cores.length > 0 ? cpu + " · " + cores + " threads" : cpu;
+        return cores.length > 0 ? cpu + " · " + cores + " " + I18n.t("sys.threads") : cpu;
     }
 
     readonly property var systemRows: [
@@ -181,7 +181,7 @@ ColumnLayout {
                 SettingLabel { Layout.preferredWidth: 132; text: I18n.t("sys.bootloader") }
                 Text {
                     Layout.fillWidth: true
-                    text: "systemd-boot (UEFI only)"
+                    text: I18n.t("boot.loader_value")
                     font.family: Theme.mono
                     font.pixelSize: 11
                     color: Theme.text
