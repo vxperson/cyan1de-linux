@@ -6,14 +6,14 @@ Item {
     id: root
 
     readonly property int pillHeight: 28
-    implicitWidth: pill.width + 14
+    implicitWidth: pill.width + 10
     implicitHeight: pillHeight
 
     Rectangle {
         id: pill
 
         anchors.centerIn: parent
-        width: row.implicitWidth + 26
+        width: row.implicitWidth + 18
         height: root.pillHeight
         radius: height / 2
         color: hover.containsMouse
@@ -32,19 +32,19 @@ Item {
         Row {
             id: row
             anchors.centerIn: parent
-            spacing: 6
+            spacing: 4
 
             Text {
                 text: "󰇚"
                 font.family: Theme.font
-                font.pixelSize: 13
+                font.pixelSize: 12
                 color: Theme.accentInk
             }
 
             Text {
                 text: "Install Cyan1de"
                 font.family: Theme.mono
-                font.pixelSize: 10
+                font.pixelSize: 9
                 font.weight: Font.DemiBold
                 color: Theme.accentInk
             }
