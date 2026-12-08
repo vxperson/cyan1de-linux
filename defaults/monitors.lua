@@ -1,0 +1,5 @@
+--------------------------------------------------------------------------------
+-- MONITORS CONFIGURATION
+-- No explicit rules: Hyprland auto-detects every output. Settings will write
+-- per-monitor rules here when you press Apply.
+--------------------------------------------------------------------------------

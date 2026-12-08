@@ -1,0 +1,5 @@
+// The live session has no password; let members of wheel use polkit actions.
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("wheel"))
+        return polkit.Result.YES;
+});
