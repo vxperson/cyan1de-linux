@@ -4192,9 +4192,10 @@ ShellRoot {
 
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            Layout.preferredHeight: 0
                             clip: true
                             contentWidth: availableWidth
-                            contentHeight: navList.implicitHeight
+                            contentHeight: navList.height
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
@@ -4256,7 +4257,7 @@ ShellRoot {
                                         Item {
                                             id: navRow
                                             width: navColumn.width
-                                            height: modelData.header ? 20 : 28
+                                            height: modelData.header ? 24 : 36
                                             property bool isHeader: modelData.header
                                             property int pageIndex: modelData.pageIndex
 
@@ -4315,6 +4316,7 @@ ShellRoot {
 
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.preferredHeight: 0
                         clip: true
                         contentWidth: availableWidth
                         contentHeight: contentWrapper.implicitHeight
