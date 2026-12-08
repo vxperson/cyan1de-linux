@@ -22,7 +22,7 @@ SUPPORT_URL="https://github.com/lnxperson/cyan1de-linux/issues"
 BUG_REPORT_URL="https://github.com/lnxperson/cyan1de-linux/issues"
 BRAND
 cat > /etc/issue <<'BRAND'
-Cyan1de Linux \r (\l)
+Welcome to Cyan1de Linux \r (\l)
 BRAND
 
 # Generate the locale used by locale.conf.

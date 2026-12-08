@@ -102,6 +102,14 @@ for item in hypridle.conf keybindings.lua autostart.lua; do
     install -Dm0644 "$ROOT/usr/share/cyan1de/full-config/$item" "$dest"
 done
 
+# Install our fastfetch configuration for this user as well. The global
+# /etc/fastfetch copy is already present; this makes it survive a user
+# config directory reset and gives skel the same setup.
+if [ -f "$ROOT/etc/fastfetch/config.jsonc" ]; then
+    install -Dm0644 "$ROOT/etc/fastfetch/config.jsonc" \
+        "$CONFIG/fastfetch/config.jsonc"
+fi
+
 # Never carry the live installer into the installed desktop.
 rm -rf "$CONFIG/quickshell/installer"
 rm -rf "$CONFIG/quickshell/installer-launcher"
@@ -169,6 +177,10 @@ rsync -a "$CLEAN/quickshell/" "$SKEL/.config/quickshell/"
 rsync -a "$CLEAN/hypr/" "$SKEL/.config/hypr/"
 mkdir -p "$SKEL/.config/cyan1de"
 cp "$CLEAN/cyan1de/distro.json" "$SKEL/.config/cyan1de/distro.json"
+if [ -f "$ROOT/etc/fastfetch/config.jsonc" ]; then
+    install -Dm0644 "$ROOT/etc/fastfetch/config.jsonc" \
+        "$SKEL/.config/fastfetch/config.jsonc"
+fi
 cp "$HOME_DIR/.bash_profile" "$SKEL/.bash_profile"
 
 # Installed sessions use the real lockscreen and idle locking.
