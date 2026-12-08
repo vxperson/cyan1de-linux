@@ -8,6 +8,9 @@ amd-ucode
 mkinitcpio
 mkinitcpio-archiso
 squashfs-tools
+mkinitcpio-nfs-utils
+nbd
+pv
 syslinux
 archlinux-keyring
 pacman-mirrorlist
