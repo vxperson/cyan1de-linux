@@ -9,11 +9,11 @@ ColumnLayout {
     property string section: "panel"
 
     readonly property var sectionHints: ({
-        panel: "Layout, elements and the live drag preview.",
-        style: "Theme mode, panel colours and sizing.",
-        themes: "Save and reload complete appearance presets.",
-        cursor: "Pointer theme and size, applied instantly.",
-        wallpaper: "Choose the wallpaper and how it fills the screen."
+        panel: I18n.tr("Layout, elements and the live drag preview."),
+        style: I18n.tr("Theme mode, panel colours and sizing."),
+        themes: I18n.tr("Save and reload complete appearance presets."),
+        cursor: I18n.tr("Pointer theme and size, applied instantly."),
+        wallpaper: I18n.tr("Choose the wallpaper and how it fills the screen.")
     })
 
     // Displays offered by the panel placement controls. The saved value is
@@ -31,7 +31,7 @@ ColumnLayout {
         return list;
     }
     readonly property var panelDisplayLabels: {
-        const labels = { "all": "All displays" };
+        const labels = { "all": I18n.tr("All displays") };
         for (let i = 1; i < root.panelDisplayOptions.length; i++)
             labels[root.panelDisplayOptions[i]] = root.panelDisplayOptions[i];
         return labels;

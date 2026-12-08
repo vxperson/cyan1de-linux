@@ -1,0 +1,120 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.Pipewire
+
+Item {
+    id: popup
+
+    readonly property string actionKey: "volume"
+    property var bar
+    property var host
+    property Item target
+    property alias popupSurface: surface
+    visible: false
+
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var sinkAudio: sink ? sink.audio : null
+    readonly property var sourceAudio: source ? source.audio : null
+
+    function prepare() {}
+    function cleanup() {}
+    function open() { if (popup.host) popup.host.openPopup(popup); }
+    function close() { if (popup.host) popup.host.closePopup(popup); }
+
+    PopupSurface {
+        id: surface
+        window: popup.host
+        controller: popup.host
+        owner: popup
+        manageWindow: false
+        anchors.fill: parent
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                text: "󰕾"
+                font.family: Theme.font
+                font.pixelSize: 18
+                color: Theme.accent
+            }
+
+            Text {
+                text: I18n.tr("Sound")
+                font.family: Theme.mono
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                color: Theme.text
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Text {
+                text: popup.sink
+                    ? (popup.sink.description || popup.sink.nickname || I18n.tr("Output"))
+                    : I18n.tr("No output")
+                font.family: Theme.mono
+                font.pixelSize: 10
+                color: Theme.subtext
+                elide: Text.ElideRight
+                Layout.maximumWidth: 150
+            }
+        }
+
+        SliderRow {
+            Layout.fillWidth: true
+            icon: "󰓃"
+            label: I18n.tr("Output")
+            value: popup.sinkAudio ? popup.sinkAudio.volume : 0
+            muted: popup.sinkAudio ? popup.sinkAudio.muted : false
+
+            onMoved: function (value) {
+                if (popup.sinkAudio)
+                    popup.sinkAudio.volume = value;
+            }
+            onMuteToggled: {
+                if (popup.sinkAudio)
+                    popup.sinkAudio.muted = !popup.sinkAudio.muted;
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: Theme.border
+        }
+
+        SliderRow {
+            Layout.fillWidth: true
+            icon: "󰍬"
+            label: I18n.tr("Microphone")
+            value: popup.sourceAudio ? popup.sourceAudio.volume : 0
+            muted: popup.sourceAudio ? popup.sourceAudio.muted : false
+            accent: Theme.accentAlt
+
+            onMoved: function (value) {
+                if (popup.sourceAudio)
+                    popup.sourceAudio.volume = value;
+            }
+            onMuteToggled: {
+                if (popup.sourceAudio)
+                    popup.sourceAudio.muted = !popup.sourceAudio.muted;
+            }
+        }
+
+        Item { Layout.preferredHeight: 2 }
+
+        PillButton {
+            Layout.fillWidth: true
+            icon: "󰒓"
+            label: I18n.tr("Open audio mixer")
+            onClicked: {
+                Quickshell.execDetached(["pavucontrol"]);
+                popup.close();
+            }
+        }
+    }
+}

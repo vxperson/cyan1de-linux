@@ -68,25 +68,25 @@ ShellRoot {
     property bool navSwapping: false
     property string appearanceSection: "panel"
     readonly property var appearanceSections: [
-        { label: "Panel", value: "panel" },
-        { label: "Style", value: "style" },
-        { label: "Themes", value: "themes" },
-        { label: "Cursor", value: "cursor" },
-        { label: "Wallpaper", value: "wallpaper" }
+        { label: I18n.tr("Panel"), value: "panel" },
+        { label: I18n.tr("Style"), value: "style" },
+        { label: I18n.tr("Themes"), value: "themes" },
+        { label: I18n.tr("Cursor"), value: "cursor" },
+        { label: I18n.tr("Wallpaper"), value: "wallpaper" }
     ]
     readonly property var appearanceSectionHints: ({
-        panel: "Layout, elements, preview",
-        style: "Theme mode, colours, sizing",
-        themes: "Save and load appearance presets",
-        cursor: "Pointer theme and size",
-        wallpaper: "Wallpaper source and fit"
+        panel: I18n.tr("Layout, elements, preview"),
+        style: I18n.tr("Theme mode, colours, sizing"),
+        themes: I18n.tr("Save and load appearance presets"),
+        cursor: I18n.tr("Pointer theme and size"),
+        wallpaper: I18n.tr("Wallpaper source and fit")
     })
     readonly property var appearanceSectionNames: ({
-        panel: "Panel",
-        style: "Style",
-        themes: "Themes",
-        cursor: "Cursor",
-        wallpaper: "Wallpaper"
+        panel: I18n.tr("Panel"),
+        style: I18n.tr("Style"),
+        themes: I18n.tr("Themes"),
+        cursor: I18n.tr("Cursor"),
+        wallpaper: I18n.tr("Wallpaper")
     })
 
     // Search spans every control, not just page titles. The results are a
@@ -608,18 +608,18 @@ ShellRoot {
     readonly property var barLayoutOptions: ["pills", "unified",
         "unifiedCorners", "unifiedWrap", "island"]
     readonly property var barLayoutLabels: ({
-        "pills": "Floating pills",
-        "unified": "Unified bar",
-        "unifiedCorners": "Unified + corners",
-        "unifiedWrap": "Unified + wrap",
-        "island": "Floating island"
+        "pills": I18n.tr("Floating pills"),
+        "unified": I18n.tr("Unified bar"),
+        "unifiedCorners": I18n.tr("Unified + corners"),
+        "unifiedWrap": I18n.tr("Unified + wrap"),
+        "island": I18n.tr("Floating island")
     })
     readonly property var barEdgeOptions: ["top", "bottom", "left", "right"]
     readonly property var barEdgeLabels: ({
-        "top": "Top",
-        "bottom": "Bottom",
-        "left": "Left",
-        "right": "Right"
+        "top": I18n.tr("Top"),
+        "bottom": I18n.tr("Bottom"),
+        "left": I18n.tr("Left"),
+        "right": I18n.tr("Right")
     })
     property int barPanelHeight: 34
     property int barPillRadius: 12
@@ -4458,7 +4458,7 @@ ShellRoot {
                     spacing: 10
 
                     Text {
-                        text: "SECTION"
+                        text: I18n.tr("SECTION")
                         font.family: Theme.mono
                         font.pixelSize: 9
                         font.weight: Font.DemiBold

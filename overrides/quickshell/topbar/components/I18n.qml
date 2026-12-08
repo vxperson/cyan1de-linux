@@ -1,0 +1,1 @@
+../../settings/I18n.qml

@@ -1,0 +1,41 @@
+singleton Theme 1.0 Theme.qml
+singleton ScreenshotEditor 1.0 ScreenshotEditor.qml
+singleton ScreenshotService 1.0 ScreenshotService.qml
+singleton Brightness 1.0 Brightness.qml
+singleton NightLight 1.0 NightLight.qml
+singleton PowerProfileControl 1.0 PowerProfileControl.qml
+singleton RecordingState 1.0 RecordingState.qml
+singleton ReplayState 1.0 ReplayState.qml
+singleton IdleState 1.0 IdleState.qml
+singleton GameWindows 1.0 GameWindows.qml
+ActionButton 1.0 ActionButton.qml
+AttachedPopupShape 1.0 AttachedPopupShape.qml
+ActionPopupHost 1.0 ActionPopupHost.qml
+Bar 1.0 Bar.qml
+BarButton 1.0 BarButton.qml
+BatteryMonitor 1.0 BatteryMonitor.qml
+BatteryPopup 1.0 BatteryPopup.qml
+BluetoothPopup 1.0 BluetoothPopup.qml
+BrightnessPopup 1.0 BrightnessPopup.qml
+CalendarPopup 1.0 CalendarPopup.qml
+MediaControls 1.0 MediaControls.qml
+NotificationHistory 1.0 NotificationHistory.qml
+NetworkPopup 1.0 NetworkPopup.qml
+PillButton 1.0 PillButton.qml
+PopupDimOverlay 1.0 PopupDimOverlay.qml
+PopupSurface 1.0 PopupSurface.qml
+PowerPopup 1.0 PowerPopup.qml
+RecordingIndicator 1.0 RecordingIndicator.qml
+ScreenshotEditorOverlay 1.0 ScreenshotEditorOverlay.qml
+ScreenshotOverlay 1.0 ScreenshotOverlay.qml
+StatusIndicators 1.0 StatusIndicators.qml
+SliderRow 1.0 SliderRow.qml
+SoftwareDim 1.0 SoftwareDim.qml
+ToggleSwitch 1.0 ToggleSwitch.qml
+TrayIcon 1.0 TrayIcon.qml
+TrayMenu 1.0 TrayMenu.qml
+singleton TrayMenuState 1.0 TrayMenuState.qml
+VolumePopup 1.0 VolumePopup.qml
+Workspaces 1.0 Workspaces.qml
+WrapFrame 1.0 WrapFrame.qml
+singleton I18n 1.0 I18n.qml
