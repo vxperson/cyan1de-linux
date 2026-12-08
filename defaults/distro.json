@@ -1,0 +1,29 @@
+{
+  "language": {
+    "locale": "en_US.UTF-8",
+    "timezone": "Europe/Berlin",
+    "keyboard": "us"
+  },
+  "accounts": {
+    "primary": {
+      "username": "cyan",
+      "fullName": "",
+      "admin": true,
+      "autologin": true,
+      "passwordHash": ""
+    }
+  },
+  "bootloader": {
+    "loader": "systemd-boot",
+    "timeout": 3,
+    "defaultEntry": "cyan1de-linux",
+    "editor": false,
+    "consoleMode": "auto",
+    "autoEntries": true,
+    "autoFirmware": true,
+    "quiet": false
+  },
+  "system": {
+    "hostname": "cyan1de"
+  }
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Cyan1de Linux
+Comment=Install Cyan1de Linux to this computer
+Exec=qs -n -c installer
+Icon=system-software-install
+Terminal=false
+Categories=System;
+Keywords=install;setup;cyan1de;

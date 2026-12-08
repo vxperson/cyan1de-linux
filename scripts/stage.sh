@@ -21,6 +21,27 @@ install -d "$SKEL/.config" "$SKEL/Pictures/Wallpapers"
 cp -a "$SUB/config/quickshell" "$SKEL/.config/quickshell"
 cp -a "$SUB/config/hypr" "$SKEL/.config/hypr"
 
+# Distro-only overrides. These never touch the standalone cyan1de repo.
+if [ -d "$ROOT/overrides/quickshell" ]; then
+    cp -a "$ROOT/overrides/quickshell/." "$SKEL/.config/quickshell/"
+fi
+install -d "$SKEL/.config/cyan1de"
+install -m 0644 "$ROOT/defaults/distro.json" "$SKEL/.config/cyan1de/distro.json"
+
+# Full desktop config used by the installer on the target system. The live
+# payload itself stays stripped, so a live session never locks.
+FULL="$BUILD/airootfs/usr/share/cyan1de/full-config"
+rm -rf "$FULL"
+install -d "$FULL"
+cp -a "$SUB/config/quickshell/lockscreen" "$FULL/lockscreen"
+install -m 0644 "$SUB/config/hypr/hypridle.conf" "$FULL/hypridle.conf"
+install -m 0644 "$ROOT/defaults/autostart-installed.lua" "$FULL/autostart.lua"
+install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" "$FULL/keybindings.lua"
+
+# Installer backend and launcher entry.
+install -Dm0755 "$ROOT/installer/install.sh" \
+    "$BUILD/airootfs/usr/local/lib/cyan1de/install.sh"
+
 # Live ISO overrides.
 rm -rf "$SKEL/.config/quickshell/lockscreen"
 install -d "$SKEL/.config/quickshell/lockscreen"

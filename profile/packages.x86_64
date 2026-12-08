@@ -27,6 +27,8 @@ iptables
 e2fsprogs
 dosfstools
 parted
+arch-install-scripts
+rsync
 gptfdisk
 cryptsetup
 lvm2
