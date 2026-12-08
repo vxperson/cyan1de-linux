@@ -480,6 +480,16 @@ ShellRoot {
         } else {
             root.navHighlightRect = rect;
         }
+
+        // Keep the selected row inside the scrolling sidebar.
+        if (navScroll && navScroll.contentItem && navScroll.availableHeight > 0) {
+            const viewH = navScroll.availableHeight;
+            const current = navScroll.contentItem.contentY;
+            if (rect.y < current)
+                navScroll.contentItem.contentY = Math.max(0, rect.y - 4);
+            else if (rect.y + rect.height > current + viewH)
+                navScroll.contentItem.contentY = rect.y + rect.height - viewH + 4;
+        }
     }
 
     Component.onCompleted: {
@@ -4177,95 +4187,105 @@ ShellRoot {
                         Layout.fillHeight: true
                         spacing: 4
 
-                        Item {
-                            id: navList
+                        ScrollView {
+                            id: navScroll
 
                             Layout.fillWidth: true
-                            Layout.preferredHeight: navColumn.implicitHeight
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: availableWidth
+                            contentHeight: navList.implicitHeight
+                            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                            ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-                            Rectangle {
-                                x: root.navHighlightRect.x
-                                y: root.navHighlightRect.y
-                                width: root.navHighlightRect.width
-                                height: root.navHighlightRect.height
-                                radius: Theme.controlRadius
-                                color: Theme.active
-                                visible: root.navHighlightVisible
+                            Item {
+                                id: navList
 
-                                Behavior on x {
-                                    enabled: root.navHighlightAnimate
-                                    NumberAnimation {
-                                        duration: Theme.motionBase
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on y {
-                                    enabled: root.navHighlightAnimate
-                                    NumberAnimation {
-                                        duration: Theme.motionBase
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on width {
-                                    enabled: root.navHighlightAnimate
-                                    NumberAnimation {
-                                        duration: Theme.motionBase
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on height {
-                                    enabled: root.navHighlightAnimate
-                                    NumberAnimation {
-                                        duration: Theme.motionBase
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                            }
+                                width: navScroll.availableWidth
+                                height: navColumn.implicitHeight
 
-                            Column {
-                                id: navColumn
+                                Rectangle {
+                                    x: root.navHighlightRect.x
+                                    y: root.navHighlightRect.y
+                                    width: root.navHighlightRect.width
+                                    height: root.navHighlightRect.height
+                                    radius: Theme.controlRadius
+                                    color: Theme.active
+                                    visible: root.navHighlightVisible
 
-                                anchors.fill: parent
-                                spacing: 2
-
-                                Repeater {
-                                    id: navRepeater
-                                    model: root.navModel
-
-                                    Item {
-                                        id: navRow
-                                        width: navColumn.width
-                                        height: modelData.header ? 20 : 28
-                                        property bool isHeader: modelData.header
-                                        property int pageIndex: modelData.pageIndex
-
-                                        Text {
-                                            visible: navRow.isHeader
-                                            anchors.left: parent.left
-                                            anchors.leftMargin: 12
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: String(modelData.title || "").toUpperCase()
-                                            font.family: Theme.mono
-                                            font.pixelSize: 9
-                                            font.weight: Font.DemiBold
-                                            color: Theme.dim
+                                    Behavior on x {
+                                        enabled: root.navHighlightAnimate
+                                        NumberAnimation {
+                                            duration: Theme.motionBase
+                                            easing.type: Easing.OutCubic
                                         }
+                                    }
+                                    Behavior on y {
+                                        enabled: root.navHighlightAnimate
+                                        NumberAnimation {
+                                            duration: Theme.motionBase
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+                                    Behavior on width {
+                                        enabled: root.navHighlightAnimate
+                                        NumberAnimation {
+                                            duration: Theme.motionBase
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+                                    Behavior on height {
+                                        enabled: root.navHighlightAnimate
+                                        NumberAnimation {
+                                            duration: Theme.motionBase
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+                                }
 
-                                        NavItem {
-                                            anchors.fill: parent
-                                            visible: !navRow.isHeader
-                                            icon: navRow.isHeader ? "" : (modelData.icon || "")
-                                            label: navRow.isHeader ? "" : (modelData.title || "")
-                                            active: !navRow.isHeader && root.page === navRow.pageIndex
-                                            swapping: root.navSwapping
-                                            onClicked: root.setPage(navRow.pageIndex)
+                                Column {
+                                    id: navColumn
+
+                                    width: parent.width
+                                    spacing: 2
+
+                                    Repeater {
+                                        id: navRepeater
+                                        model: root.navModel
+
+                                        Item {
+                                            id: navRow
+                                            width: navColumn.width
+                                            height: modelData.header ? 20 : 28
+                                            property bool isHeader: modelData.header
+                                            property int pageIndex: modelData.pageIndex
+
+                                            Text {
+                                                visible: navRow.isHeader
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: 12
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: String(modelData.title || "").toUpperCase()
+                                                font.family: Theme.mono
+                                                font.pixelSize: 9
+                                                font.weight: Font.DemiBold
+                                                color: Theme.dim
+                                            }
+
+                                            NavItem {
+                                                anchors.fill: parent
+                                                visible: !navRow.isHeader
+                                                icon: navRow.isHeader ? "" : (modelData.icon || "")
+                                                label: navRow.isHeader ? "" : (modelData.title || "")
+                                                active: !navRow.isHeader && root.page === navRow.pageIndex
+                                                swapping: root.navSwapping
+                                                onClicked: root.setPage(navRow.pageIndex)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-
-                        Item { Layout.fillHeight: true }
 
                         Rectangle {
                             Layout.fillWidth: true
