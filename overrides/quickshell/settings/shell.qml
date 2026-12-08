@@ -402,7 +402,6 @@ ShellRoot {
         add("Primary account", 14, "", "user account login install", "User account created by the installer.");
         add("Username", 14, "", "account login name", "Username for the installed system.");
         add("Password", 14, "", "account login secret install", "Password for the installed account.");
-        add("Automatic login", 14, "", "autologin tty login start", "Sign in automatically at boot.");
         add("Bootloader", 15, "", "systemd-boot efi uefi loader", "systemd-boot options for the installed system.");
         add("Menu timeout", 15, "", "bootloader timeout seconds", "How long the systemd-boot menu waits.");
         add("Quiet boot", 15, "", "kernel messages verbose console", "Hide kernel messages on the installed system.");
@@ -1622,7 +1621,7 @@ ShellRoot {
             ? a.username : def.accounts.primary.username;
         accountFullName = typeof a.fullName === "string" ? a.fullName : "";
         accountAdmin = a.admin === undefined ? true : a.admin === true;
-        accountAutologin = a.autologin === undefined ? true : a.autologin === true;
+        accountAutologin = true;
         accountPasswordHash = typeof a.passwordHash === "string"
             ? a.passwordHash : "";
         const b = d.bootloader || ({});

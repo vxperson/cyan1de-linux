@@ -32,7 +32,6 @@ ShellRoot {
     property string password: ""
     property string passwordConfirm: ""
     property string passwordHash: ""
-    property bool autologin: true
 
     property bool hashing: false
     property bool installing: false
@@ -91,8 +90,7 @@ ShellRoot {
         { label: "Disk", value: root.selectedDisk || "Not selected" },
         { label: "User", value: root.username },
         { label: "Full name", value: root.fullName || "—" },
-        { label: "Hostname", value: root.hostname },
-        { label: "Automatic login", value: root.autologin ? "On" : "Off" }
+        { label: "Hostname", value: root.hostname }
     ]
 
     function indexOfValue(model, value) {
@@ -249,7 +247,7 @@ ShellRoot {
                     username: root.username,
                     fullName: root.fullName,
                     admin: true,
-                    autologin: root.autologin,
+                    autologin: true,
                     passwordHash: root.passwordHash
                 }
             },
@@ -1183,14 +1181,6 @@ ShellRoot {
                                                 onTextEdited: root.passwordConfirm = text
                                             }
                                         }
-                                    }
-
-                                    GlassToggle {
-                                        Layout.fillWidth: true
-                                        label: "Automatic login"
-                                        hint: "Start the Cyan1de desktop at boot"
-                                        checked: root.autologin
-                                        onToggled: value => root.autologin = value
                                     }
 
                                     Item { Layout.fillHeight: true }

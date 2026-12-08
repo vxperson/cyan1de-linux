@@ -63,17 +63,6 @@ ColumnLayout {
                 }
             }
 
-            ToggleRow {
-                Layout.fillWidth: true
-                label: I18n.t("acc.autologin")
-                hint: I18n.t("acc.autologin_hint")
-                checked: root.app.accountAutologin
-                onToggled: value => {
-                    root.app.accountAutologin = value;
-                    root.app.queueDistroSave();
-                }
-            }
-
             PasswordRow {
                 Layout.fillWidth: true
                 label: I18n.t("acc.password")
