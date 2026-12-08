@@ -9,7 +9,8 @@ ColumnLayout {
     readonly property var localeOptions: [
         "en_US.UTF-8", "en_GB.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8",
         "es_ES.UTF-8", "it_IT.UTF-8", "nl_NL.UTF-8", "pl_PL.UTF-8",
-        "pt_BR.UTF-8", "ru_RU.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"
+        "pt_BR.UTF-8", "ru_RU.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8",
+        "tr_TR.UTF-8"
     ]
     readonly property var localeLabels: ({
         "en_US.UTF-8": "English (United States)",
@@ -23,7 +24,8 @@ ColumnLayout {
         "pt_BR.UTF-8": "Português (Brasil)",
         "ru_RU.UTF-8": "Русский (Россия)",
         "ja_JP.UTF-8": "日本語 (日本)",
-        "zh_CN.UTF-8": "中文 (中国)"
+        "zh_CN.UTF-8": "中文 (中国)",
+        "tr_TR.UTF-8": "Türkçe (Türkiye)"
     })
 
     spacing: 14
