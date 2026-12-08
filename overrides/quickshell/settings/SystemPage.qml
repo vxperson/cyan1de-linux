@@ -1,15 +1,60 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 
 ColumnLayout {
     id: root
 
     property var app
+    property var info: ({})
 
     spacing: 14
 
+    function applyInfo(raw) {
+        const out = {};
+        const lines = String(raw).split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const split = line.indexOf("|");
+            if (split > 0)
+                out[line.slice(0, split)] = line.slice(split + 1);
+        }
+        root.info = out;
+    }
+
+    function formatPair(key, suffix) {
+        const value = String(root.info[key] || "");
+        if (value.length === 0)
+            return "—";
+        const parts = value.split("|");
+        if (parts.length < 2)
+            return value;
+        const third = parts.length > 2 ? parts[2] : "";
+        return parts[0] + " / " + parts[1] + (suffix || "") + (third ? " (" + third + ")" : "");
+    }
+
+    function cpuValue() {
+        const cpu = root.info.cpu || "—";
+        const cores = root.info.cores || "";
+        return cores.length > 0 ? cpu + " · " + cores + " threads" : cpu;
+    }
+
+    readonly property var systemRows: [
+        { label: I18n.t("sys.os"), value: root.info.os || "—" },
+        { label: I18n.t("sys.kernel"), value: root.info.kernel || "—" },
+        { label: I18n.t("sys.arch"), value: root.info.arch || "—" },
+        { label: I18n.t("sys.cpu"), value: root.cpuValue() },
+        { label: I18n.t("sys.gpu"), value: root.info.gpu || "—" },
+        { label: I18n.t("sys.memory"), value: root.formatPair("memory", "") },
+        { label: I18n.t("sys.disk"), value: root.formatPair("disk", "") },
+        { label: I18n.t("sys.battery"), value: root.info.battery || "—" },
+        { label: I18n.t("sys.uptime"), value: root.info.uptime || "—" },
+        { label: I18n.t("sys.session"), value: root.info.session || "—" },
+        { label: I18n.t("sys.load"), value: root.info.load || "—" }
+    ]
+
     Text {
-        text: "System"
+        text: I18n.t("sys.title")
         font.family: Theme.mono
         font.pixelSize: 20
         font.weight: Font.DemiBold
@@ -17,12 +62,12 @@ ColumnLayout {
     }
 
     SettingLabel {
-        text: "Hostname, distro release information and the installation entry point."
+        text: I18n.t("sys.subtitle")
     }
 
     SectionCard {
         Layout.fillWidth: true
-        title: "IDENTITY"
+        title: I18n.t("sys.identity")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -30,7 +75,7 @@ ColumnLayout {
 
             TextFieldRow {
                 Layout.fillWidth: true
-                label: "Hostname"
+                label: I18n.t("sys.hostname")
                 value: root.app.distroHostname
                 onEdited: value => {
                     root.app.distroHostname = value.trim();
@@ -40,7 +85,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "Apply updates the running live hostname as well as the value used by the installer."
+                text: I18n.t("sys.hostname_hint")
                 font.family: Theme.mono
                 font.pixelSize: 9
                 color: Theme.dim
@@ -51,19 +96,50 @@ ColumnLayout {
 
     SectionCard {
         Layout.fillWidth: true
-        title: "CYAN1DE LINUX"
+        title: I18n.t("sys.device")
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 7
 
-            GridLayout {
+            Repeater {
+                model: root.systemRows
+
+                RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    SettingLabel {
+                        Layout.preferredWidth: 132
+                        text: modelData.label
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData.value
+                        font.family: Theme.mono
+                        font.pixelSize: 11
+                        color: Theme.text
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+        }
+    }
+
+    SectionCard {
+        Layout.fillWidth: true
+        title: I18n.t("sys.about")
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 7
+
+            RowLayout {
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 18
-                rowSpacing: 5
-
-                SettingLabel { text: "Version" }
+                spacing: 10
+                SettingLabel { Layout.preferredWidth: 132; text: I18n.t("sys.version") }
                 Text {
                     Layout.fillWidth: true
                     text: root.app.distroVersion !== "" ? root.app.distroVersion : "development"
@@ -71,8 +147,12 @@ ColumnLayout {
                     font.pixelSize: 11
                     color: Theme.text
                 }
+            }
 
-                SettingLabel { text: "Config commit" }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                SettingLabel { Layout.preferredWidth: 132; text: I18n.t("sys.commit") }
                 Text {
                     Layout.fillWidth: true
                     text: root.app.distroConfigCommit !== "" ? root.app.distroConfigCommit : "unknown"
@@ -80,8 +160,12 @@ ColumnLayout {
                     font.pixelSize: 11
                     color: Theme.text
                 }
+            }
 
-                SettingLabel { text: "Build date" }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                SettingLabel { Layout.preferredWidth: 132; text: I18n.t("sys.build") }
                 Text {
                     Layout.fillWidth: true
                     text: root.app.distroBuildDate !== "" ? root.app.distroBuildDate : "unknown"
@@ -89,8 +173,12 @@ ColumnLayout {
                     font.pixelSize: 11
                     color: Theme.text
                 }
+            }
 
-                SettingLabel { text: "Bootloader" }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                SettingLabel { Layout.preferredWidth: 132; text: I18n.t("sys.bootloader") }
                 Text {
                     Layout.fillWidth: true
                     text: "systemd-boot (UEFI only)"
@@ -100,35 +188,9 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.border
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                SettingsButton {
-                    icon: "󰈔"
-                    text: "Open distro settings"
-                    onClicked: root.app.openFile(root.app.distroPath)
-                }
-
-                Item { Layout.fillWidth: true }
-
-                SettingsButton {
-                    icon: "󰒓"
-                    text: "Install Cyan1de Linux"
-                    primary: true
-                    onClicked: root.app.launchInstaller()
-                }
-            }
-
             Text {
                 Layout.fillWidth: true
-                text: "The installer requires UEFI firmware. Your accounts, language and bootloader settings are used as defaults."
+                text: I18n.t("sys.installer_note")
                 font.family: Theme.mono
                 font.pixelSize: 9
                 color: Theme.dim
@@ -136,4 +198,38 @@ ColumnLayout {
             }
         }
     }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 10
+
+        SettingsButton {
+            icon: "󰄬"
+            text: I18n.t("applyAll")
+            primary: true
+            onClicked: root.app.applyAll()
+        }
+
+        Item { Layout.fillWidth: true }
+    }
+
+    Process {
+        id: sysinfoProc
+        command: ["/usr/local/lib/cyan1de/sysinfo.sh"]
+        stdout: StdioCollector {
+            onStreamFinished: root.applyInfo(text)
+        }
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        onTriggered: {
+            if (!sysinfoProc.running)
+                sysinfoProc.running = true;
+        }
+    }
+
+    Component.onCompleted: sysinfoProc.running = true
 }

@@ -31,3 +31,4 @@ AccountsPage 1.0 AccountsPage.qml
 BootloaderPage 1.0 BootloaderPage.qml
 SystemPage 1.0 SystemPage.qml
 PasswordRow 1.0 PasswordRow.qml
+singleton I18n 1.0 I18n.qml

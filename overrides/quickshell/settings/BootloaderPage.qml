@@ -9,7 +9,7 @@ ColumnLayout {
     spacing: 14
 
     Text {
-        text: "Bootloader"
+        text: I18n.t("boot.title")
         font.family: Theme.mono
         font.pixelSize: 20
         font.weight: Font.DemiBold
@@ -17,12 +17,12 @@ ColumnLayout {
     }
 
     SettingLabel {
-        text: "Cyan1de Linux uses systemd-boot. It is UEFI-only, so the installer refuses to run in a legacy BIOS session."
+        text: I18n.t("boot.subtitle")
     }
 
     SectionCard {
         Layout.fillWidth: true
-        title: "SYSTEMD-BOOT"
+        title: I18n.t("boot.section")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -34,12 +34,12 @@ ColumnLayout {
 
                 SettingLabel {
                     Layout.preferredWidth: 150
-                    text: "Loader"
+                    text: I18n.t("boot.loader")
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    text: "systemd-boot (UEFI only)"
+                    text: I18n.t("boot.loader_value")
                     font.family: Theme.mono
                     font.pixelSize: 11
                     color: Theme.text
@@ -52,7 +52,7 @@ ColumnLayout {
 
                 SettingLabel {
                     Layout.preferredWidth: 150
-                    text: "Default entry"
+                    text: I18n.t("boot.default")
                 }
 
                 Text {
@@ -66,7 +66,7 @@ ColumnLayout {
 
             SliderField {
                 Layout.fillWidth: true
-                label: "Menu timeout"
+                label: I18n.t("boot.timeout")
                 from: 1
                 to: 30
                 stepSize: 1
@@ -84,7 +84,7 @@ ColumnLayout {
 
                 SettingLabel {
                     Layout.preferredWidth: 150
-                    text: "Console mode"
+                    text: I18n.t("boot.console")
                 }
 
                 OptionCombo {
@@ -100,8 +100,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Allow editing boot entries"
-                hint: "Write editor yes to loader.conf"
+                label: I18n.t("boot.editor")
+                hint: I18n.t("boot.editor_hint")
                 checked: root.app.bootloaderEditor
                 onToggled: value => {
                     root.app.bootloaderEditor = value;
@@ -111,8 +111,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Auto-discover entries"
-                hint: "List other installed operating systems"
+                label: I18n.t("boot.auto_entries")
+                hint: I18n.t("boot.auto_entries_hint")
                 checked: root.app.bootloaderAutoEntries
                 onToggled: value => {
                     root.app.bootloaderAutoEntries = value;
@@ -122,8 +122,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Auto-discover firmware"
-                hint: "Show the firmware setup entry in the boot menu"
+                label: I18n.t("boot.auto_firmware")
+                hint: I18n.t("boot.auto_firmware_hint")
                 checked: root.app.bootloaderAutoFirmware
                 onToggled: value => {
                     root.app.bootloaderAutoFirmware = value;
@@ -133,8 +133,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Quiet boot"
-                hint: "Hide kernel messages on the installed system"
+                label: I18n.t("boot.quiet")
+                hint: I18n.t("boot.quiet_hint")
                 checked: root.app.bootloaderQuiet
                 onToggled: value => {
                     root.app.bootloaderQuiet = value;
@@ -144,7 +144,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "The live ISO always boots quietly. The installed system is verbose unless Quiet boot is enabled."
+                text: I18n.t("boot.installed_note")
                 font.family: Theme.mono
                 font.pixelSize: 9
                 color: Theme.dim
@@ -159,7 +159,7 @@ ColumnLayout {
 
         SettingsButton {
             icon: "󰄬"
-            text: "Apply all settings"
+            text: I18n.t("applyAll")
             primary: true
             onClicked: root.app.applyAll()
         }

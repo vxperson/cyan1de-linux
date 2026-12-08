@@ -6,10 +6,30 @@ ColumnLayout {
 
     property var app
 
+    readonly property var localeOptions: [
+        "en_US.UTF-8", "en_GB.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8",
+        "es_ES.UTF-8", "it_IT.UTF-8", "nl_NL.UTF-8", "pl_PL.UTF-8",
+        "pt_BR.UTF-8", "ru_RU.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"
+    ]
+    readonly property var localeLabels: ({
+        "en_US.UTF-8": "English (United States)",
+        "en_GB.UTF-8": "English (United Kingdom)",
+        "de_DE.UTF-8": "Deutsch (Deutschland)",
+        "fr_FR.UTF-8": "Français (France)",
+        "es_ES.UTF-8": "Español (España)",
+        "it_IT.UTF-8": "Italiano (Italia)",
+        "nl_NL.UTF-8": "Nederlands (Nederland)",
+        "pl_PL.UTF-8": "Polski (Polska)",
+        "pt_BR.UTF-8": "Português (Brasil)",
+        "ru_RU.UTF-8": "Русский (Россия)",
+        "ja_JP.UTF-8": "日本語 (日本)",
+        "zh_CN.UTF-8": "中文 (中国)"
+    })
+
     spacing: 14
 
     Text {
-        text: "Language & Region"
+        text: I18n.t("lang.title")
         font.family: Theme.mono
         font.pixelSize: 20
         font.weight: Font.DemiBold
@@ -17,12 +37,12 @@ ColumnLayout {
     }
 
     SettingLabel {
-        text: "Language, timezone and keyboard for the installed system. Apply also updates the live hostname, timezone and locale."
+        text: I18n.t("lang.subtitle")
     }
 
     SectionCard {
         Layout.fillWidth: true
-        title: "LANGUAGE & REGION"
+        title: I18n.t("lang.section")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -34,18 +54,17 @@ ColumnLayout {
 
                 SettingLabel {
                     Layout.preferredWidth: 132
-                    text: "Language"
+                    text: I18n.t("lang.language")
                 }
 
                 OptionCombo {
                     Layout.fillWidth: true
-                    options: ["en_US.UTF-8", "en_GB.UTF-8", "de_DE.UTF-8",
-                        "fr_FR.UTF-8", "es_ES.UTF-8", "it_IT.UTF-8",
-                        "nl_NL.UTF-8", "pl_PL.UTF-8", "pt_BR.UTF-8",
-                        "ru_RU.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8"]
+                    options: root.localeOptions
+                    labels: root.localeLabels
                     selected: root.app.distroLocale
                     onPicked: value => {
                         root.app.distroLocale = value;
+                        I18n.code = root.app.uiLanguage(value);
                         root.app.queueDistroSave();
                     }
                 }
@@ -53,7 +72,7 @@ ColumnLayout {
 
             TextFieldRow {
                 Layout.fillWidth: true
-                label: "Timezone"
+                label: I18n.t("lang.timezone")
                 value: root.app.distroTimezone
                 placeholder: "Europe/Berlin"
                 onEdited: value => {
@@ -68,7 +87,7 @@ ColumnLayout {
 
                 SettingLabel {
                     Layout.preferredWidth: 132
-                    text: "Keyboard"
+                    text: I18n.t("lang.keyboard")
                 }
 
                 OptionCombo {
@@ -85,7 +104,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "The session keyboard layout is changed on the Input page. This value is used for the console and the installed system."
+                text: I18n.t("lang.note")
                 font.family: Theme.mono
                 font.pixelSize: 9
                 color: Theme.dim
@@ -100,7 +119,7 @@ ColumnLayout {
 
         SettingsButton {
             icon: "󰄬"
-            text: "Apply all settings"
+            text: I18n.t("applyAll")
             primary: true
             onClicked: root.app.applyAll()
         }

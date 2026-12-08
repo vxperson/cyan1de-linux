@@ -96,52 +96,58 @@ ShellRoot {
     property string pendingSearchLabel: ""
     readonly property bool searchActive: root.searchQuery.trim().length > 0
     property bool confirmReset: false
-    readonly property string statusIdle: "Saved locally — press Apply for Hyprland changes"
-    readonly property var pages: [
-        { icon: "󰖲", title: "Appearance",
-            subtitle: "Wallpaper, panel, theme and cursor" },
-        { icon: "", title: "Windows",
-            subtitle: "Borders, rounding and gaps" },
-        { icon: "", title: "Effects",
-            subtitle: "Animations and blur" },
-        { icon: "", title: "Input",
-            subtitle: "Keyboard, mouse and touchpad behavior" },
-        { icon: "󰌋", title: "Keybindings",
-            subtitle: "Keyboard shortcuts and window actions" },
-        { icon: "󰍹", title: "Monitors",
-            subtitle: "Display layout and scaling" },
-        { icon: "󰥔", title: "Session",
-            subtitle: "Idle dimming and screen lock" },
-        { icon: "󰎟", title: "Notifications",
-            subtitle: "Notification style and behavior" },
-        { icon: "󰒲", title: "Autostart",
-            subtitle: "Applications launched with your session" },
-        { icon: "󰀻", title: "Programs",
-            subtitle: "Default terminal, browser and utilities" },
-        { icon: "󰫧", title: "Environment",
-            subtitle: "Variables exported to every application" },
-        { icon: "󰰞", title: "Rules",
-            subtitle: "Window rules and per-app overrides" },
-        { icon: "󰄄", title: "Screen Capturing",
-            subtitle: "Recordings, replay clips and screenshots" },
-        { icon: "󰗊", title: "Language & Region",
-            subtitle: "System language, timezone and keyboard" },
-        { icon: "󰀄", title: "Accounts",
-            subtitle: "User accounts for the installed system" },
-        { icon: "󰆼", title: "Bootloader",
-            subtitle: "systemd-boot options" },
-        { icon: "󰇄", title: "System",
-            subtitle: "Hostname, version and distro information" }
-    ]
+    readonly property string statusIdle: I18n.t("status.idle")
+    readonly property var pages: {
+        const lang = I18n.code;
+        return [
+        { icon: "󰖲", title: I18n.t("page.appearance"),
+            subtitle: I18n.t("sub.appearance") },
+        { icon: "", title: I18n.t("page.windows"),
+            subtitle: I18n.t("sub.windows") },
+        { icon: "", title: I18n.t("page.effects"),
+            subtitle: I18n.t("sub.effects") },
+        { icon: "", title: I18n.t("page.input"),
+            subtitle: I18n.t("sub.input") },
+        { icon: "󰌋", title: I18n.t("page.keybindings"),
+            subtitle: I18n.t("sub.keybindings") },
+        { icon: "󰍹", title: I18n.t("page.monitors"),
+            subtitle: I18n.t("sub.monitors") },
+        { icon: "󰥔", title: I18n.t("page.session"),
+            subtitle: I18n.t("sub.session") },
+        { icon: "󰎟", title: I18n.t("page.notifications"),
+            subtitle: I18n.t("sub.notifications") },
+        { icon: "󰒲", title: I18n.t("page.autostart"),
+            subtitle: I18n.t("sub.autostart") },
+        { icon: "󰀻", title: I18n.t("page.programs"),
+            subtitle: I18n.t("sub.programs") },
+        { icon: "󰫧", title: I18n.t("page.environment"),
+            subtitle: I18n.t("sub.environment") },
+        { icon: "󰰞", title: I18n.t("page.rules"),
+            subtitle: I18n.t("sub.rules") },
+        { icon: "󰄄", title: I18n.t("page.capturing"),
+            subtitle: I18n.t("sub.capturing") },
+        { icon: "󰗊", title: I18n.t("page.language"),
+            subtitle: I18n.t("sub.language") },
+        { icon: "󰀄", title: I18n.t("page.accounts"),
+            subtitle: I18n.t("sub.accounts") },
+        { icon: "󰆼", title: I18n.t("page.bootloader"),
+            subtitle: I18n.t("sub.bootloader") },
+        { icon: "󰇄", title: I18n.t("page.system"),
+            subtitle: I18n.t("sub.system") }
+        ];
+    }
 
     // Sidebar groups. The page indexes above stay flat so search, IPC and
     // componentForPage keep working; only the navigation is grouped.
-    readonly property var navCategories: [
-        { title: "Personalization", pages: [0, 1, 2] },
-        { title: "Desktop", pages: [3, 4, 5, 7, 12] },
-        { title: "Session", pages: [6, 8, 9, 10, 11] },
-        { title: "System", pages: [13, 14, 15, 16] }
-    ]
+    readonly property var navCategories: {
+        const lang = I18n.code;
+        return [
+            { title: I18n.t("cat.personal"), pages: [0, 1, 2] },
+            { title: I18n.t("cat.desktop"), pages: [3, 4, 5, 7, 12] },
+            { title: I18n.t("cat.session"), pages: [6, 8, 9, 10, 11] },
+            { title: I18n.t("cat.system"), pages: [13, 14, 15, 16] }
+        ];
+    }
     readonly property var navModel: {
         const out = [];
         for (let c = 0; c < navCategories.length; c++) {
@@ -1611,6 +1617,7 @@ ShellRoot {
         const l = d.language || ({});
         distroLocale = typeof l.locale === "string" && l.locale.length > 0
             ? l.locale : def.language.locale;
+        I18n.code = root.uiLanguage(distroLocale);
         distroTimezone = typeof l.timezone === "string" && l.timezone.length > 0
             ? l.timezone : def.language.timezone;
         distroKeyboard = typeof l.keyboard === "string" && l.keyboard.length > 0
@@ -1648,6 +1655,11 @@ ShellRoot {
         distroVersion = version ? version[1] : "";
         distroConfigCommit = commit ? commit[1] : "";
         distroBuildDate = built ? built[1] : "";
+    }
+
+    function uiLanguage(locale) {
+        const tag = String(locale || "en").split(".")[0].split("_")[0].toLowerCase();
+        return tag.length > 0 ? tag : "en";
     }
 
     function shellQuote(value) {
@@ -4058,7 +4070,8 @@ ShellRoot {
 
                         Text {
                             text: root.searchActive
-                                ? "Settings / Search" : "Settings / " + root.currentPage.title
+                                ? I18n.t("settings") + " / " + I18n.t("search.title")
+                                : I18n.t("settings") + " / " + root.currentPage.title
                             font.family: Theme.mono
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -4116,7 +4129,7 @@ ShellRoot {
 
                                 Layout.fillWidth: true
                                 text: root.searchQuery
-                                placeholderText: "Search settings  (Ctrl+F)"
+                                placeholderText: I18n.t("search")
                                 placeholderTextColor: Theme.dim
                                 color: Theme.text
                                 font.family: Theme.mono
@@ -4163,7 +4176,7 @@ ShellRoot {
 
                     SettingsButton {
                         icon: "󰅙"
-                        tooltip: "Close Settings"
+                        tooltip: I18n.t("close")
                         onClicked: root.close()
                     }
                 }

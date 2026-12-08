@@ -41,6 +41,8 @@ install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" "$FULL/keybindings.l
 # Installer backend and launcher entry.
 install -Dm0755 "$ROOT/installer/install.sh" \
     "$BUILD/airootfs/usr/local/lib/cyan1de/install.sh"
+install -Dm0755 "$ROOT/installer/sysinfo.sh" \
+    "$BUILD/airootfs/usr/local/lib/cyan1de/sysinfo.sh"
 
 # Live ISO overrides.
 rm -rf "$SKEL/.config/quickshell/lockscreen"

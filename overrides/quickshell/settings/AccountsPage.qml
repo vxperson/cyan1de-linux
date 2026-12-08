@@ -10,7 +10,7 @@ ColumnLayout {
     spacing: 14
 
     Text {
-        text: "Accounts"
+        text: I18n.t("acc.title")
         font.family: Theme.mono
         font.pixelSize: 20
         font.weight: Font.DemiBold
@@ -18,12 +18,12 @@ ColumnLayout {
     }
 
     SettingLabel {
-        text: "The primary account created by the installer. The live session account is separate and is not carried over."
+        text: I18n.t("acc.subtitle")
     }
 
     SectionCard {
         Layout.fillWidth: true
-        title: "PRIMARY ACCOUNT"
+        title: I18n.t("acc.section")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -31,7 +31,7 @@ ColumnLayout {
 
             TextFieldRow {
                 Layout.fillWidth: true
-                label: "Username"
+                label: I18n.t("acc.username")
                 value: root.app.accountUsername
                 placeholder: "cyan"
                 onEdited: value => {
@@ -42,7 +42,7 @@ ColumnLayout {
 
             TextFieldRow {
                 Layout.fillWidth: true
-                label: "Full name"
+                label: I18n.t("acc.fullname")
                 value: root.app.accountFullName
                 placeholder: "Optional"
                 monoValue: false
@@ -54,8 +54,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Administrator"
-                hint: "Add the account to wheel so it can use sudo"
+                label: I18n.t("acc.admin")
+                hint: I18n.t("acc.admin_hint")
                 checked: root.app.accountAdmin
                 onToggled: value => {
                     root.app.accountAdmin = value;
@@ -65,8 +65,8 @@ ColumnLayout {
 
             ToggleRow {
                 Layout.fillWidth: true
-                label: "Automatic login"
-                hint: "Sign in on tty1 and start the desktop at boot"
+                label: I18n.t("acc.autologin")
+                hint: I18n.t("acc.autologin_hint")
                 checked: root.app.accountAutologin
                 onToggled: value => {
                     root.app.accountAutologin = value;
@@ -76,10 +76,11 @@ ColumnLayout {
 
             PasswordRow {
                 Layout.fillWidth: true
-                label: "Password"
+                label: I18n.t("acc.password")
                 value: root.app.accountPassword
                 placeholder: root.app.accountPasswordHash !== ""
-                    ? "A password is already set" : "Password for the installed system"
+                    ? I18n.t("acc.password_set")
+                    : I18n.t("acc.password_placeholder")
                 onEdited: value => root.app.accountPassword = value
             }
 
@@ -90,7 +91,8 @@ ColumnLayout {
                 SettingsButton {
                     icon: "󰌾"
                     text: root.app.accountPasswordHash !== ""
-                        ? "Change password" : "Set password"
+                        ? I18n.t("acc.change_password")
+                        : I18n.t("acc.set_password")
                     primary: true
                     onClicked: {
                         if (root.app.accountPassword.length === 0) {
@@ -104,7 +106,7 @@ ColumnLayout {
 
                 SettingsButton {
                     icon: "󰅖"
-                    text: "Clear"
+                    text: I18n.t("acc.clear")
                     visible: root.app.accountPasswordHash !== ""
                     onClicked: {
                         root.app.accountPasswordHash = "";
@@ -118,7 +120,7 @@ ColumnLayout {
 
                 Text {
                     text: root.app.accountPasswordHash !== ""
-                        ? "Password set" : "No password set"
+                        ? I18n.t("acc.password_set") : I18n.t("acc.no_password")
                     font.family: Theme.mono
                     font.pixelSize: 9
                     color: root.app.accountPasswordHash !== ""
@@ -128,7 +130,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "A password is required to install. If you leave this empty the installer asks for one."
+                text: I18n.t("acc.required_note")
                 font.family: Theme.mono
                 font.pixelSize: 9
                 color: Theme.dim
@@ -143,7 +145,7 @@ ColumnLayout {
 
         SettingsButton {
             icon: "󰄬"
-            text: "Apply all settings"
+            text: I18n.t("applyAll")
             primary: true
             onClicked: root.app.applyAll()
         }

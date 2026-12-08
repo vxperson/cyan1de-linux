@@ -27,6 +27,7 @@ iptables
 e2fsprogs
 dosfstools
 parted
+pciutils
 arch-install-scripts
 rsync
 gptfdisk
