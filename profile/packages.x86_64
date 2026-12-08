@@ -81,6 +81,11 @@ power-profiles-daemon
 # System information
 fastfetch
 
+# Installer
+calamares
+curl
+os-prober
+
 # Theme, fonts and icons
 adw-gtk-theme
 adwaita-icon-theme

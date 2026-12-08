@@ -1597,11 +1597,6 @@ ShellRoot {
         statusTimer.restart();
     }
 
-    function launchInstaller() {
-        Quickshell.execDetached(["qs", "-n", "-c", "installer"]);
-        root.close();
-    }
-
     function loadDistro() {
         reloadFile(distroFile);
         let parsed = null;

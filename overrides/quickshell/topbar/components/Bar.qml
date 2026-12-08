@@ -19,6 +19,9 @@ PanelWindow {
     property var activePopup: null
     property bool switchingPopup: false
 
+    // Only the live ISO carries the installer marker and the install pill.
+    property bool liveInstaller: false
+
     // HyprlandFocusGrab routes popup keys to this bar. The popup windows stay
     // focusable by pointer, so keyboard navigation is dispatched from here
     // instead of giving the popups an xdg keyboard grab that swallowed clicks.
@@ -868,6 +871,12 @@ PanelWindow {
             model: bar.sectionElements("left")
             delegate: Loader { sourceComponent: bar.componentFor(modelData) }
         }
+
+        Loader {
+            active: bar.liveInstaller
+            visible: active
+            source: "InstallPill.qml"
+        }
     }
 
     Flow {
@@ -1004,6 +1013,13 @@ PanelWindow {
         ? (bar.notificationHistoryCount > 9
             ? "9+" : String(bar.notificationHistoryCount))
         : ""
+
+    Process {
+        id: installerMarker
+        command: ["test", "-f", "/etc/cyan1de/live-installer"]
+        running: true
+        onExited: function (code) { bar.liveInstaller = (code === 0) }
+    }
 
     FileView {
         id: notificationHistoryFile

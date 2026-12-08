@@ -187,15 +187,6 @@ ColumnLayout {
                     color: Theme.text
                 }
             }
-
-            Text {
-                Layout.fillWidth: true
-                text: I18n.t("sys.installer_note")
-                font.family: Theme.mono
-                font.pixelSize: 9
-                color: Theme.dim
-                wrapMode: Text.WordWrap
-            }
         }
     }
 
