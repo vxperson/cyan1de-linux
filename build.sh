@@ -4,17 +4,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Building Calamares needs an unprivileged makepkg run. If the caller used
-# sudo, continue as the invoking user; mkarchiso raises privileges itself.
-if [ "$EUID" -eq 0 ]; then
-    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-        exec sudo -u "$SUDO_USER" --preserve-env=PATH,TERM,SOURCE_DATE_EPOCH \
-            "$0" "$@"
-    fi
-    echo "Run build.sh as your normal user; it uses sudo for mkarchiso." >&2
-    exit 1
-fi
-
 "$ROOT/scripts/stage.sh"
 
 if [ "$EUID" -ne 0 ]; then

@@ -6,7 +6,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SUB="$ROOT/desktop"
 BUILD="$ROOT/build/profile"
-LOCALREPO="$ROOT/localrepo"
 
 if [ ! -f "$SUB/config/quickshell/shell.qml" ]; then
     git -C "$ROOT" submodule update --init --recursive
@@ -64,22 +63,14 @@ install -m 0644 "$SUB/config/hypr/hypridle.conf" "$FULL/hypridle.conf"
 install -m 0644 "$ROOT/defaults/autostart-installed.lua" "$FULL/autostart.lua"
 install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" "$FULL/keybindings.lua"
 
-# Installer backend scripts and Calamares configuration.
+# Installer backend and configuration.
 install -Dm0755 "$ROOT/installer/sysinfo.sh" \
     "$BUILD/airootfs/usr/local/lib/cyan1de/sysinfo.sh"
-install -Dm0755 "$ROOT/installer/scripts/calamares-sync-config.sh" \
-    "$BUILD/airootfs/usr/local/lib/cyan1de/calamares-sync-config.sh"
-install -Dm0755 "$ROOT/installer/scripts/calamares-finalize.sh" \
-    "$BUILD/airootfs/usr/local/lib/cyan1de/calamares-finalize.sh"
-
-install -d "$BUILD/airootfs/etc/calamares"
-cp -a "$ROOT/installer/calamares/modules" "$BUILD/airootfs/etc/calamares/modules"
-install -m 0644 "$ROOT/installer/calamares/settings.conf" \
-    "$BUILD/airootfs/etc/calamares/settings.conf"
-install -d "$BUILD/airootfs/usr/share/calamares/branding/cyan1de"
-cp -a "$ROOT/installer/calamares/branding/cyan1de/." \
-    "$BUILD/airootfs/usr/share/calamares/branding/cyan1de/"
-install -Dm0644 "$ROOT/installer/calamares/branding/cyan1de/logo.png" \
+install -Dm0755 "$ROOT/installer/install.sh" \
+    "$BUILD/airootfs/usr/local/lib/cyan1de/install.sh"
+install -Dm0755 "$ROOT/installer/scripts/sync-config.sh" \
+    "$BUILD/airootfs/usr/local/lib/cyan1de/sync-config.sh"
+install -Dm0644 "$ROOT/installer/assets/logo.png" \
     "$BUILD/airootfs/usr/share/cyan1de/logo.png"
 
 # Live-only installer launcher and top bar pill are already in the skel via
@@ -98,20 +89,6 @@ install -m 0644 "$ROOT/defaults/welcome.json" "$SKEL/.config/quickshell/welcome.
 install -m 0644 "$ROOT/defaults/autostart.lua" "$SKEL/.config/hypr/hyprland/autostart.lua"
 install -m 0644 "$ROOT/defaults/monitors.lua" "$SKEL/.config/hypr/hyprland/monitors.lua"
 install -m 0644 "$ROOT/defaults/hypridle.conf" "$SKEL/.config/hypr/hypridle.conf"
-
-# Float Calamares at a comfortable size instead of letting the tiling layout
-# squeeze the installer.
-cat > "$SKEL/.config/hypr/hyprland/live_installer.lua" <<'LUA'
-hl.window_rule({
-    name  = "cyan1de-installer",
-    match = { class = "^(calamares|io\\.calamares\\.calamares)$" },
-    float = true,
-    size = "1120 720",
-    center = true,
-})
-LUA
-printf '\nrequire("hyprland.live_installer")\n' \
-    >> "$SKEL/.config/hypr/hyprland.lua"
 
 # Runtime state from the author's machine must never be shipped.
 rm -f "$SKEL/.config/quickshell/notification-history.json" \
@@ -151,22 +128,6 @@ install -m 0644 "$ROOT/defaults/wallpapers/eclipse.png" "$SKEL/Pictures/Wallpape
 install -d "$BUILD/airootfs/usr/share/backgrounds/cyan1de"
 install -m 0644 "$ROOT/defaults/wallpapers/eclipse.png" \
     "$BUILD/airootfs/usr/share/backgrounds/cyan1de/eclipse.png"
-
-# ---------------------------------------------------------------------------
-# Calamares package and local repository
-# ---------------------------------------------------------------------------
-if ! compgen -G "$LOCALREPO/calamares-[0-9]*.pkg.tar.zst" >/dev/null; then
-    "$ROOT/scripts/build-calamares.sh"
-fi
-rm -f "$LOCALREPO"/cyan1de.db* "$LOCALREPO"/cyan1de.files*
-( cd "$LOCALREPO" && repo-add -q cyan1de.db.tar.gz \
-    calamares-[0-9]*.pkg.tar.zst )
-cat >> "$BUILD/pacman.conf" <<PACMAN
-
-[cyan1de-local]
-SigLevel = Optional TrustAll
-Server = file://$LOCALREPO
-PACMAN
 
 printf 'NAME="Cyan1de Linux"\nVERSION="%s"\nCONFIG_COMMIT="%s"\nBUILD_DATE="%s"\n' \
     "$(date -u +%Y.%m.%d)" \

@@ -1,0 +1,5 @@
+GlassButton 1.0 GlassButton.qml
+GlassField 1.0 GlassField.qml
+GlassCombo 1.0 GlassCombo.qml
+GlassToggle 1.0 GlassToggle.qml
+singleton Theme 1.0 Theme.qml

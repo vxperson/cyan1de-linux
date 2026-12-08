@@ -82,9 +82,7 @@ power-profiles-daemon
 fastfetch
 
 # Installer
-calamares
 curl
-os-prober
 
 # Theme, fonts and icons
 adw-gtk-theme

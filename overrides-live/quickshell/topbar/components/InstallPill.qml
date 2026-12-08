@@ -56,7 +56,7 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: Quickshell.execDetached(
-                ["qs", "-n", "-c", "installer-launcher"])
+                ["qs", "-n", "-c", "installer"])
         }
     }
 }

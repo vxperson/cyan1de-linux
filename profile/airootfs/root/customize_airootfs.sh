@@ -43,18 +43,3 @@ systemctl enable bluetooth.service
 
 # No display manager: getty@tty1 autologins and .bash_profile execs Hyprland.
 systemctl set-default multi-user.target
-
-# Calamares is installed from a build-time local repository. The package
-# itself stays; the repository does not need to ship in the live image.
-rm -rf /opt/cyan1de-repo
-
-# Do not leave the build-time package repository in the live system.
-if grep -q '^\[cyan1de-local\]' /etc/pacman.conf 2>/dev/null; then
-    sed -i '/^\[cyan1de-local\]/,/^$/d' /etc/pacman.conf
-fi
-
-# The top bar pill is the primary installer entry point on the live ISO.
-if [ -f /usr/share/applications/calamares.desktop ]; then
-    sed -i '/^NoDisplay=/d' /usr/share/applications/calamares.desktop
-    printf 'NoDisplay=true\n' >> /usr/share/applications/calamares.desktop
-fi

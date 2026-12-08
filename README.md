@@ -4,16 +4,13 @@ An Arch-based live desktop built from the [cyan1de](https://github.com/lnxperson
 configuration. The desktop configuration is a git submodule at `desktop/`, so the
 ISO can be pinned to a known-good config commit.
 
-The live ISO includes a Calamares installer, launched from the **Install
-Cyan1de** pill next to the workspace switcher. The installer and its launcher
-are live-only; they are removed from the installed system.
+The live ISO includes a custom linear Quickshell installer, launched from the
+**Install Cyan1de** pill next to the workspace switcher. The installer and its
+launcher are live-only; they are removed from the installed system.
 
 ## Build
 
 Requirements: `archiso`, `squashfs-tools`, `libisoburn`, `mtools`, `dosfstools`.
-The first build also compiles Calamares from the pinned recipe in
-`installer/aur/calamares/`; `scripts/build-calamares.sh` installs the required
-build dependencies with `sudo` if they are missing.
 
 ```sh
 git clone --recurse-submodules https://github.com/lnxperson/cyan1de-linux
@@ -34,8 +31,8 @@ repositories; the resulting image is fully offline.
   Papers
 - The cyan1de default theme, unified + wrap top bar, and the `eclipse` wallpaper
 - `fastfetch` with the Cyan1de logo and branded OS name
-- Calamares installer with a liquid-glass Quickshell launcher, custom
-  Cyan1de branding and an animated install slideshow
+- Custom liquid-glass Quickshell installer with language, disk, account and
+  summary steps plus an animated progress view
 - Live user `live`, autologin on tty1, `start-hyprland`
 
 The installer pulls the latest desktop configuration from the
@@ -49,8 +46,8 @@ the ISO.
   is bound to nothing.
 - Idle locking is disabled by default.
 - Changes made in the live session are not persistent.
-- Calamares, its configuration and the Quickshell installer launcher are
-  removed after installation.
+- The Quickshell installer and its top-bar launcher are removed after
+  installation.
 
 ## Test in QEMU
 

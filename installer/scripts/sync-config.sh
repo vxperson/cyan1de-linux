@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copy the latest Cyan1de desktop configuration into the target user's home.
-# Called by Calamares after the target user exists. Network is optional: if
+# Called by the installer after the target user exists. Network is optional: if
 # GitHub is unreachable, the configuration staged on the ISO is used instead.
 set -euo pipefail
 
@@ -72,7 +72,7 @@ if [ -d "$ROOT/usr/share/cyan1de/overrides/quickshell" ]; then
     rsync -a "$ROOT/usr/share/cyan1de/overrides/quickshell/" "$CONFIG/quickshell/"
 fi
 
-# Match the Hyprland input layout to the keyboard chosen in Calamares.
+# Match the Hyprland input layout to the keyboard chosen in the installer.
 python3 - "$CONFIG/hypr/hyprland/input.lua" "$KEYBOARD" <<'PY'
 import re
 import sys
@@ -103,6 +103,7 @@ for item in hypridle.conf keybindings.lua autostart.lua; do
 done
 
 # Never carry the live installer into the installed desktop.
+rm -rf "$CONFIG/quickshell/installer"
 rm -rf "$CONFIG/quickshell/installer-launcher"
 rm -f "$CONFIG/quickshell/topbar/components/InstallPill.qml"
 
@@ -169,6 +170,24 @@ rsync -a "$CLEAN/hypr/" "$SKEL/.config/hypr/"
 mkdir -p "$SKEL/.config/cyan1de"
 cp "$CLEAN/cyan1de/distro.json" "$SKEL/.config/cyan1de/distro.json"
 cp "$HOME_DIR/.bash_profile" "$SKEL/.bash_profile"
+
+# Installed sessions use the real lockscreen and idle locking.
+python3 - "$CONFIG/quickshell/settings.json" \
+    "$SKEL/.config/quickshell/settings.json" <<'PY'
+import json
+import sys
+
+for path in sys.argv[1:]:
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        data = {}
+    idle = data.setdefault("idle", {})
+    idle["enabled"] = True
+    idle["lock"] = True
+    json.dump(data, open(path, "w", encoding="utf-8"), indent=2)
+PY
+
 chown -R "$UID_NUM:$GID_NUM" "$SKEL"
 
 [ -f "$CONFIG/quickshell/shell.qml" ] || {
