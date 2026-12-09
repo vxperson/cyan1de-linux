@@ -1,6 +1,6 @@
 
-  Cyan1de Linux — live desktop
+  Cyan1de Linux — live installer
 
-  The session starts automatically on tty1.
-  Click "Install Cyan1de" next to the workspace switcher to install.
+  The terminal installer starts automatically on tty1.
+  If you exit it, run "start-hyprland" for a live desktop.
 

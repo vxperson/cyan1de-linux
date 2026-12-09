@@ -5,10 +5,23 @@
 # password, writes a JSON config, then runs the install backend and renders
 # its PROGRESS/STEP/LOG/ERROR lines as a progress bar.
 set -u
+export TERM="${TERM:-linux}"
 
 CONFIG="/tmp/cyan1de-install.json"
 LOG="/tmp/cyan1de-install.log"
 BACKEND="/usr/local/lib/cyan1de/install.sh"
+
+language_label=""
+keyboard_label=""
+timezone=""
+disk=""
+username=""
+
+# The live ISO runs this on tty1. Give the console a readable Unicode font
+# before gum draws its borders and progress bar.
+if [ -t 0 ] && command -v setfont >/dev/null 2>&1; then
+    setfont Lat2-Terminus16 2>/dev/null || true
+fi
 
 export GUM_CHOOSE_HEIGHT=14
 export GUM_FILTER_HEIGHT=14
@@ -18,8 +31,8 @@ export GUM_INPUT_SHOW_HELP=false
 export GUM_FILTER_SHOW_HELP=false
 export GUM_TABLE_SHOW_HELP=false
 
-ACCENT=45
-MUTED=245
+ACCENT=6
+MUTED=8
 INK=0
 
 trap 'tput cnorm 2>/dev/null || true' EXIT
@@ -27,17 +40,26 @@ trap 'cancel' INT
 
 header() {
     clear
-    gum style --border double --border-foreground "$ACCENT" \
-        --foreground "$ACCENT" --padding "1 4" --margin "1 2" \
+    gum style --border normal --border-foreground "$ACCENT" \
+        --foreground "$ACCENT" --bold --padding "1 4" --margin "1 2" \
         --width 68 --align center "Cyan1de Linux"
     gum style --foreground "$MUTED" --margin "0 2" "Terminal installer"
+}
+
+summary() {
+    gum style --foreground "$MUTED" --margin "0 2" \
+        "Language: ${language_label:--}   Keyboard: ${keyboard_label:--}"
+    gum style --foreground "$MUTED" --margin "0 2" \
+        "Timezone: ${timezone:--}   Disk: ${disk:--}   User: ${username:--}"
 }
 
 section() {
     clear
     header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "▸ $1"
-    [ -n "${2:-}" ] && gum style --foreground "$MUTED" --margin "0 2" "$2"
+    gum style --foreground "$ACCENT" --bold --margin "1 2" "> $1  $2"
+    [ -n "${3:-}" ] && gum style --foreground "$MUTED" --margin "0 2" "$3"
+    echo
+    summary
     echo
 }
 
@@ -65,7 +87,7 @@ choose() {
     gum choose --header "$header" --cursor.foreground "$ACCENT" \
         --header.foreground "$ACCENT" --selected.foreground "$INK" \
         --selected.background "$ACCENT" --cursor-prefix "› " \
-        --selected-prefix "✓ " --unselected-prefix "  " "$@"
+        --selected-prefix "* " --unselected-prefix "  " "$@"
 }
 
 input() {
@@ -85,7 +107,7 @@ password_input() {
 }
 
 language_form() {
-    section "Language & region" "Choose how the installed system should speak."
+    section "1/6" "Language & region" "Choose how the installed system should speak."
     local choice
     choice=$(choose "Language" \
         "English (United States)" \
@@ -97,11 +119,12 @@ language_form() {
         "Nederlands (Nederland)" \
         "Polski (Polska)" \
         "Português (Brasil)" \
-        "Русский (Россия)" \
-        "日本語 (日本)" \
-        "中文 (中国)" \
-        "Türkçe (Türkiye)") || cancel
+        "Russian" \
+        "Japanese" \
+        "Chinese (Simplified)" \
+        "Turkish") || cancel
 
+    language_label="$choice"
     case "$choice" in
         "English (United States)") locale="en_US.UTF-8" ;;
         "English (United Kingdom)") locale="en_GB.UTF-8" ;;
@@ -112,16 +135,18 @@ language_form() {
         "Nederlands (Nederland)") locale="nl_NL.UTF-8" ;;
         "Polski (Polska)") locale="pl_PL.UTF-8" ;;
         "Português (Brasil)") locale="pt_BR.UTF-8" ;;
-        "Русский (Россия)") locale="ru_RU.UTF-8" ;;
-        "日本語 (日本)") locale="ja_JP.UTF-8" ;;
-        "中文 (中国)") locale="zh_CN.UTF-8" ;;
-        "Türkçe (Türkiye)") locale="tr_TR.UTF-8" ;;
+        "Russian") locale="ru_RU.UTF-8" ;;
+        "Japanese") locale="ja_JP.UTF-8" ;;
+        "Chinese (Simplified)") locale="zh_CN.UTF-8" ;;
+        "Turkish") locale="tr_TR.UTF-8" ;;
         *) locale="en_US.UTF-8" ;;
     esac
 
     clear
     header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "▸ Timezone"
+    gum style --foreground "$ACCENT" --bold --margin "1 2" "> 1/6  Language & region · Timezone"
+    summary
+    echo
     timezone=$(timedatectl list-timezones 2>/dev/null |
         gum filter --header "Select timezone" --height 12 \
             --value "Europe/Berlin" --header.foreground "$ACCENT" \
@@ -130,7 +155,7 @@ language_form() {
 }
 
 keyboard_form() {
-    section "Keyboard" "This layout is used by the console and the Hyprland session."
+    section "2/6" "Keyboard" "This layout is used by the console and the Hyprland session."
     local choice
     choice=$(choose "Keyboard layout" \
         "English (US)" \
@@ -148,6 +173,7 @@ keyboard_form() {
         "Chinese" \
         "Turkish") || cancel
 
+    keyboard_label="$choice"
     case "$choice" in
         "English (US)") keyboard="us" ;;
         "English (UK)") keyboard="gb" ;;
@@ -182,7 +208,7 @@ live_disk() {
 }
 
 disk_form() {
-    section "Target disk" "Everything on the selected disk will be erased."
+    section "3/6" "Target disk" "Everything on the selected disk will be erased."
     local root live line device options=()
     root=$(root_disk)
     live=$(live_disk)
@@ -203,7 +229,7 @@ disk_form() {
 }
 
 user_form() {
-    section "Create your account" "This user owns the installed desktop."
+    section "4/6" "Create your account" "This user owns the installed desktop."
 
     while true; do
         username=$(input "Username> " "cyan") || cancel
@@ -253,7 +279,7 @@ user_form() {
 }
 
 review_form() {
-    section "Review" "Check the choices before writing to disk."
+    section "5/6" "Review" "Check the choices before writing to disk."
     {
         printf 'Field\tValue\n'
         printf 'Language\t%s\n' "$locale"
@@ -261,10 +287,10 @@ review_form() {
         printf 'Keyboard\t%s\n' "$keyboard"
         printf 'Disk\t%s\n' "$disk"
         printf 'Username\t%s\n' "$username"
-        printf 'Full name\t%s\n' "${full_name:-—}"
+        printf 'Full name\t%s\n' "${full_name:--}"
         printf 'Hostname\t%s\n' "$hostname"
         printf 'Automatic start\tEnabled\n'
-    } | gum table -s $'\t' -p --border rounded \
+    } | gum table -s $'\t' -p --border normal \
         --border.foreground "$ACCENT" --header.foreground "$ACCENT" \
         --cell.foreground 252
     echo
@@ -333,13 +359,17 @@ install_system() {
 
     clear
     header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "Installing Cyan1de Linux"
+    gum style --foreground "$ACCENT" --bold --margin "1 2" "> 6/6  Installing Cyan1de Linux"
     gum style --foreground "$MUTED" --margin "0 2" "Log: $LOG"
     echo
     printf '\033[?25l'
     : >"$LOG"
 
-    sudo -n "$BACKEND" --disk "$disk" --config "$CONFIG" >"$LOG" 2>&1 &
+    if [ "$(id -u)" -eq 0 ]; then
+        "$BACKEND" --disk "$disk" --config "$CONFIG" >"$LOG" 2>&1 &
+    else
+        sudo -n "$BACKEND" --disk "$disk" --config "$CONFIG" >"$LOG" 2>&1 &
+    fi
     local pid=$!
     local pct=0
     local label="Starting"
@@ -372,9 +402,9 @@ install_system() {
     gum style --foreground 2 --bold --margin "0 2" "Installation complete"
     gum style --foreground "$MUTED" --margin "0 2" \
         "The live session is still running. Reboot to start the new system."
-    if gum confirm --affirmative "Reboot now" --negative "Close" \
-        --prompt.foreground "$ACCENT" --selected.background "$ACCENT" \
-        --selected.foreground "$INK" "Reboot into Cyan1de Linux?"; then
+    local action
+    action=$(choose "Reboot into Cyan1de Linux?" "Reboot now" "Close") || cancel
+    if [ "$action" = "Reboot now" ]; then
         sudo -n systemctl reboot
     else
         read -r -p "Press Enter to close..." _ 2>/dev/null || true
@@ -388,9 +418,8 @@ main() {
         disk_form
         user_form
         review_form
-        if gum confirm --affirmative "Install Cyan1de" --negative "Start over" \
-            --prompt.foreground "$ACCENT" --selected.background "$ACCENT" \
-            --selected.foreground "$INK" "Erase $disk and install Cyan1de Linux?"; then
+        if [ "$(choose "Erase $disk and install Cyan1de Linux?" \
+                "Install Cyan1de" "Start over")" = "Install Cyan1de" ]; then
             break
         fi
     done
