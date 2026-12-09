@@ -499,7 +499,7 @@ PY
 
 draw_progress() {
     local pct=$1 label=$2
-    local width=$((UI_WIDTH - 18))
+    local width=$((UI_WIDTH - 25))
     local maxbar=$((COLS - CONTENT_PAD - 28))
     [ "$width" -gt "$maxbar" ] && width=$maxbar
     [ "$width" -lt 12 ] && width=12
