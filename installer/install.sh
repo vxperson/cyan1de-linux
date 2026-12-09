@@ -357,6 +357,7 @@ install -Dm0644 /etc/pacman.d/mirrorlist /mnt/etc/pacman.d/mirrorlist
 printf '\n  Welcome to Cyan1de Linux\n\n' > /mnt/etc/motd
 install -Dm0644 /etc/fastfetch/config.jsonc /mnt/etc/fastfetch/config.jsonc
 install -Dm0644 "$STAGE/fastfetch/logo.txt" /mnt/usr/share/cyan1de/fastfetch/logo.txt
+install -Dm0755 /usr/local/lib/cyan1de/sysinfo.sh /mnt/usr/local/lib/cyan1de/sysinfo.sh
 install -d /mnt/etc/skel/Pictures
 if [ -d /etc/skel/Pictures/Wallpapers ]; then
     rsync -a /etc/skel/Pictures/Wallpapers /mnt/etc/skel/Pictures/

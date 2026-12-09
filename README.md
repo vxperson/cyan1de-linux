@@ -17,7 +17,7 @@ Version 1.0, 1.1 GB:
 <https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso>
 
 ```
-SHA-256  9d0ddd98d3567d8eea64276972eebab076760a42023f34cefb0c275d6d93621c
+SHA-256  17d16733e87779ae008f353946fcbf71e49c152ab0f6919c8c694ab86cfa745d
 ```
 
 ```sh
