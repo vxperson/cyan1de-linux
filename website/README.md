@@ -15,15 +15,10 @@ external scripts, fonts or trackers.
 
 ## Screenshots
 
-The feature copy follows the cyan1de desktop config (settings, launcher,
-workspaces, panel, clips, portable files), and the "From the config" images
-come from the config repository's GitHub Pages assets in
-`assets/pages/`.
-
-The gallery uses placeholders with figcaptions describing the exact shot to
-take. Save the screenshots into `assets/shots/` using the filenames in
-[`assets/shots/README.md`](assets/shots/README.md). The placeholder is replaced
-automatically when the image exists.
+The hero, glass section and gallery use the real desktop shots in
+`assets/shots/`. Click any screenshot to open it full size. Capture notes and
+the current file list live in
+[`assets/shots/README.md`](assets/shots/README.md).
 
 ## Deployment
 

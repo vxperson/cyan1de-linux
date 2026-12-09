@@ -1967,62 +1967,108 @@ html.light .btn-accent:hover {
 }
 
 /* --------------------------------------------------------------------------
-   Proof images from the cyan1de config repository
+   Real screenshots
    -------------------------------------------------------------------------- */
-.proof-head { margin-top: 52px; }
-.proof-head h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  letter-spacing: -.02em;
-}
-.proof-head p {
-  margin: 0 0 18px;
-  color: var(--sub);
-  font-size: 11.5px;
-}
-.proof-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.proof-grid-pair {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 14px;
-}
-.proof {
+.hero-shot,
+.split-shot {
   margin: 0;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  overflow: hidden;
 }
-.proof img {
+.hero-shot { box-shadow: 0 24px 60px rgba(0, 0, 0, .34); }
+.hero-shot a,
+.split-shot a {
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.hero-shot img,
+.split-shot img {
   display: block;
   width: 100%;
-  height: 220px;
-  object-fit: contain;
-  background: #070a0f;
-  border-bottom: 1px solid var(--border);
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
-html.light .proof img { background: #e8eef5; }
-.proof figcaption {
-  padding: 10px 12px 12px;
-  color: var(--sub);
-  font-size: 10.5px;
-  line-height: 1.6;
-}
-.proof strong {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--text);
-  font-size: 11.5px;
+.hero-shot figcaption,
+.split-shot figcaption {
+  padding: 9px 5px 2px;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.55;
 }
 
-@media (max-width: 900px) {
-  .proof-grid { grid-template-columns: 1fr 1fr; }
-  .proof-grid-pair { grid-template-columns: 1fr; }
+.split {
+  display: grid;
+  grid-template-columns: .92fr 1.08fr;
+  gap: 46px;
+  align-items: center;
 }
-@media (max-width: 620px) {
-  .proof-grid { grid-template-columns: 1fr; }
-  .proof img { height: 200px; }
+.split-copy h2 {
+  margin: 0 0 16px;
+  font-size: clamp(1.65rem, 3.1vw, 2.45rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+.split-copy .lede { margin-bottom: 18px; }
+.split .ticks { margin-bottom: 18px; }
+.split .mode-note {
+  margin: 0;
+  text-align: left;
+  font-size: 10.5px;
+}
+
+/* Gallery now holds real screenshots, so the caption is plain prose. */
+a.shot-media { display: block; cursor: zoom-in; }
+.shot figcaption {
+  padding: 11px 8px 5px;
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.shot figcaption strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Full-size viewer */
+.lightbox {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  background: var(--bg);
+  max-width: 96vw;
+  max-height: 94vh;
+  overflow: visible;
+}
+.lightbox::backdrop { background: rgba(0, 0, 0, .84); }
+.lightbox img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 94vw;
+  max-height: 88vh;
+  border-radius: 10px;
+}
+.lightbox-close {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 5px 9px;
+  border: 1px solid var(--border-2);
+  border-radius: 5px;
+  background: rgba(10, 12, 17, .86);
+  color: var(--text);
+  font-size: 10px;
+  cursor: pointer;
+}
+.lightbox-close:hover { border-color: var(--accent); }
+
+@media (max-width: 1060px) {
+  .split { grid-template-columns: 1fr; gap: 28px; }
+  .split-shot { max-width: 760px; }
 }

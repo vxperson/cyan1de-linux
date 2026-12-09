@@ -157,6 +157,32 @@
   });
 
   /* ------------------------------------------------------------------ */
+  /* Screenshot viewer                                                   */
+  /* ------------------------------------------------------------------ */
+  var lightbox = document.getElementById("lightbox");
+  if (lightbox && typeof lightbox.showModal === "function") {
+    var lightboxImg = lightbox.querySelector("img");
+    var closeButton = lightbox.querySelector(".lightbox-close");
+
+    document.querySelectorAll("[data-lightbox]").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        var source = link.querySelector("img");
+        event.preventDefault();
+        lightboxImg.src = link.getAttribute("href");
+        lightboxImg.alt = source ? source.alt : "";
+        lightbox.showModal();
+      });
+    });
+
+    if (closeButton) {
+      closeButton.addEventListener("click", function () { lightbox.close(); });
+    }
+    lightbox.addEventListener("click", function (event) {
+      if (event.target === lightbox) lightbox.close();
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Small things                                                        */
   /* ------------------------------------------------------------------ */
   var year = document.getElementById("year");
