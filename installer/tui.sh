@@ -106,9 +106,12 @@ clip() {
 layout() {
     BOX_W=$((COLS - 4))
     [ "$BOX_W" -gt 118 ] && BOX_W=118
-    BOX_H=$((ROWS - 2))
+    BOX_H=$((ROWS - 4))
+    [ "$BOX_H" -gt 32 ] && BOX_H=32
+    [ "$BOX_H" -gt $((BOX_W - 6)) ] && BOX_H=$((BOX_W - 6))
+    [ "$BOX_H" -lt 14 ] && BOX_H=14
     BOX_X=$(( (COLS - BOX_W) / 2 + 1 ))
-    BOX_Y=2
+    BOX_Y=$(( (ROWS - BOX_H) / 2 + 1 ))
     INNER_X=$((BOX_X + 1))
     INNER_W=$((BOX_W - 2))
     INNER_RIGHT=$((BOX_X + BOX_W - 2))
