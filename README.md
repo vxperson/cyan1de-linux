@@ -4,9 +4,10 @@ An Arch-based live desktop built from the [cyan1de](https://github.com/lnxperson
 configuration. The desktop configuration is a git submodule at `desktop/`, so the
 ISO can be pinned to a known-good config commit.
 
-The live ISO includes a custom linear Quickshell installer, launched from the
-**Install Cyan1de** pill next to the workspace switcher. The installer and its
-launcher are live-only; they are removed from the installed system.
+The live ISO includes a custom terminal (TUI) installer built with `gum`,
+launched from the **Install Cyan1de** pill next to the workspace switcher. The
+installer and its launcher are live-only; they are removed from the installed
+system.
 
 ## Build
 
@@ -31,8 +32,8 @@ repositories; the resulting image is fully offline.
   Papers
 - The cyan1de default theme, unified + wrap top bar, and the `eclipse` wallpaper
 - `fastfetch` with the Cyan1de logo and branded OS name
-- Custom liquid-glass Quickshell installer with language, disk, account and
-  summary steps plus an animated progress view
+- Custom `gum` terminal installer with language, keyboard, disk, account and
+  summary steps plus a live progress bar
 - Live user `live`, autologin on tty1, `start-hyprland`
 
 The installer pulls the latest desktop configuration from the
@@ -46,7 +47,7 @@ the ISO.
   is bound to nothing.
 - Idle locking is disabled by default.
 - Changes made in the live session are not persistent.
-- The Quickshell installer and its top-bar launcher are removed after
+- The terminal installer and its top-bar launcher are removed after
   installation.
 
 ## Test in QEMU

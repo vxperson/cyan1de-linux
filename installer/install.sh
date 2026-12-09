@@ -295,6 +295,7 @@ rm -rf /mnt/usr/share/cyan1de/clean-config \
 rm -f /mnt/usr/share/cyan1de/logo.png
 rm -f /mnt/usr/local/lib/cyan1de/sync-config.sh
 rm -f /mnt/usr/local/lib/cyan1de/install.sh
+rm -f /mnt/usr/local/lib/cyan1de/tui.sh
 rm -f /tmp/cyan1de-install.json
 rm -rf "/mnt/home/$USERNAME/.config/quickshell/installer"
 rm -rf /mnt/etc/skel/.config/quickshell/installer

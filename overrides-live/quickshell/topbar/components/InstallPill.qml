@@ -55,8 +55,11 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Quickshell.execDetached(
-                ["qs", "-n", "-c", "installer"])
+            onClicked: Quickshell.execDetached([
+                "alacritty", "--class", "cyan1de-installer",
+                "--title", "Cyan1de Installer",
+                "-e", "/usr/local/lib/cyan1de/tui.sh"
+            ])
         }
     }
 }

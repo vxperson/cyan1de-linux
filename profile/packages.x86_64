@@ -83,6 +83,7 @@ fastfetch
 
 # Installer
 curl
+gum
 
 # Theme, fonts and icons
 adw-gtk-theme

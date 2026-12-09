@@ -70,6 +70,8 @@ install -Dm0755 "$ROOT/installer/install.sh" \
     "$BUILD/airootfs/usr/local/lib/cyan1de/install.sh"
 install -Dm0755 "$ROOT/installer/scripts/sync-config.sh" \
     "$BUILD/airootfs/usr/local/lib/cyan1de/sync-config.sh"
+install -Dm0755 "$ROOT/installer/tui.sh" \
+    "$BUILD/airootfs/usr/local/lib/cyan1de/tui.sh"
 install -Dm0644 "$ROOT/installer/assets/logo.png" \
     "$BUILD/airootfs/usr/share/cyan1de/logo.png"
 
