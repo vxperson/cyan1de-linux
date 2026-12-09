@@ -1415,7 +1415,7 @@ data = {
     },
     "bootloader": {
         "timeout": 3,
-        "defaultEntry": "cyan1de-linux.conf",
+        "defaultEntry": "cyan1de-linux",
         "editor": False,
         "consoleMode": "auto",
         "autoEntries": True,

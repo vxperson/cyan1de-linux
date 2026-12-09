@@ -12,8 +12,9 @@ FULLNAME="${4:-}"
 HOME_DIR="$ROOT/home/$USER_NAME"
 CONFIG="$HOME_DIR/.config"
 STAGE="${CYAN1DE_STAGE:-/usr/share/cyan1de}"
-CLEAN="$STAGE/clean-config"
-FAILED=0
+SNAPSHOT="$STAGE/config-snapshot"
+OVERRIDES="$STAGE/quickshell"
+EXTRAS="$STAGE/installed-extras"
 
 log() { printf 'cyan1de-config: %s\n' "$*"; }
 
@@ -64,13 +65,13 @@ fi
 
 if [ "$PULLED" -eq 0 ]; then
     log "network unavailable; using the config bundled on the ISO"
-    rsync -a --delete "$CLEAN/quickshell/" "$CONFIG/quickshell/"
-    rsync -a --delete "$CLEAN/hypr/" "$CONFIG/hypr/"
+    rsync -a --delete "$SNAPSHOT/quickshell/" "$CONFIG/quickshell/"
+    rsync -a --delete "$SNAPSHOT/hypr/" "$CONFIG/hypr/"
 fi
 
 # Distro-only settings pages, translations and top bar overrides.
-if [ -d "$STAGE/overrides/quickshell" ]; then
-    rsync -a "$STAGE/overrides/quickshell/" "$CONFIG/quickshell/"
+if [ -d "$OVERRIDES" ]; then
+    rsync -a "$OVERRIDES/" "$CONFIG/quickshell/"
 fi
 
 # Match the Hyprland input layout to the keyboard chosen in the installer.
@@ -89,18 +90,18 @@ except Exception:
 PY
 
 # The live ISO has a no-op lock; installed systems get the real lockscreen.
-if [ -d "$STAGE/full-config/lockscreen" ]; then
+if [ -d "$EXTRAS/lockscreen" ]; then
     rm -rf "$CONFIG/quickshell/lockscreen"
-    cp -a "$STAGE/full-config/lockscreen" "$CONFIG/quickshell/lockscreen"
+    cp -a "$EXTRAS/lockscreen" "$CONFIG/quickshell/lockscreen"
 fi
 for item in hypridle.conf keybindings.lua autostart.lua; do
-    [ -f "$STAGE/full-config/$item" ] || continue
+    [ -f "$EXTRAS/$item" ] || continue
     case "$item" in
         hypridle.conf) dest="$CONFIG/hypr/hypridle.conf" ;;
         keybindings.lua) dest="$CONFIG/hypr/hyprland/keybindings.lua" ;;
         autostart.lua) dest="$CONFIG/hypr/hyprland/autostart.lua" ;;
     esac
-    install -Dm0644 "$STAGE/full-config/$item" "$dest"
+    install -Dm0644 "$EXTRAS/$item" "$dest"
 done
 
 # Install our fastfetch configuration for this user as well. The global
@@ -140,7 +141,7 @@ data = {
     },
     "bootloader": {
         "timeout": 3,
-        "defaultEntry": "cyan1de-linux.conf",
+        "defaultEntry": "cyan1de-linux",
         "editor": False,
         "consoleMode": "auto",
         "autoEntries": True,
@@ -174,10 +175,10 @@ GID_NUM="$(awk -F: -v u="$USER_NAME" '$1==u {print $4}' "$ROOT/etc/passwd")"
 SKEL="$ROOT/etc/skel"
 rm -rf "$SKEL/.config/quickshell" "$SKEL/.config/hypr" "$SKEL/.config/cyan1de"
 mkdir -p "$SKEL/.config"
-rsync -a "$CLEAN/quickshell/" "$SKEL/.config/quickshell/"
-rsync -a "$CLEAN/hypr/" "$SKEL/.config/hypr/"
+rsync -a "$SNAPSHOT/quickshell/" "$SKEL/.config/quickshell/"
+rsync -a "$SNAPSHOT/hypr/" "$SKEL/.config/hypr/"
 mkdir -p "$SKEL/.config/cyan1de"
-cp "$CLEAN/cyan1de/distro.json" "$SKEL/.config/cyan1de/distro.json"
+cp "$SNAPSHOT/cyan1de/distro.json" "$SKEL/.config/cyan1de/distro.json"
 if [ -f "$ROOT/etc/fastfetch/config.jsonc" ]; then
     install -Dm0644 "$ROOT/etc/fastfetch/config.jsonc" \
         "$SKEL/.config/fastfetch/config.jsonc"

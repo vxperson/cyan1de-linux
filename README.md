@@ -26,6 +26,16 @@ sha256sum cyan1de-linux-2026.12.09-x86_64.iso
 
 The ISO is not GPG-signed. UEFI only, systemd-boot, x86_64.
 
+## Naming
+
+- **Cyan1de Linux**: the distro, the ISO and the boot entry.
+- **cyan1de**: the desktop configuration repository.
+- **cyan1de-linux**: this repository, the ISO profile and the GitHub release.
+- Runtime paths use one prefix: `/usr/share/cyan1de`, `/etc/cyan1de` and
+  `~/.config/cyan1de`.
+- The installed boot entry is `cyan1de-linux.conf`; `distro.json` stores the
+  name without the extension.
+
 ## What it is
 
 The live ISO boots to tty1 and starts a custom terminal installer. There is no
@@ -84,20 +94,19 @@ cd cyan1de-linux
 ```
 
 The ISO is written to `out/cyan1de-linux-<version>-x86_64.iso`, with a
-`sha256` file next to it. `scripts/stage.sh` copies the installer, overrides
-and desktop assets into the live profile before the ISO is built.
+`sha256` file next to it. `scripts/stage.sh` copies the installer, the config snapshot and the
+distro payload into the live profile before the ISO is built.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `installer/` | TUI installer and the netinstall backend |
+| `installer/` | TUI, netinstall backend, config sync and system info helper |
 | `installer/packages.target` | Packages installed on the target |
 | `profile/` | Live ISO profile and live package list |
 | `desktop/` | cyan1de configuration submodule |
-| `defaults/` | Wallpapers, settings and autostart defaults |
-| `overrides/` | Quickshell pages and patches for the installed system |
-| `overrides-live/` | Quickshell patches used in the live session |
+| `payload/defaults/` | Settings, wallpapers, autostart and distro defaults |
+| `payload/quickshell/` | Distro QML pages and patches applied on install |
 | `scripts/` | Build staging and QEMU helper |
 | `website/` | The static site published to GitHub Pages |
 

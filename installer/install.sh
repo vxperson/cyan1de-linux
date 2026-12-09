@@ -117,6 +117,7 @@ print("ROOT_PART_CFG=" + q(root_part, ""))
 print("SWAP_PART_CFG=" + q(swap_part, ""))
 print("HOME_PART_CFG=" + q(home_part, ""))
 print("PASSWORD_HASH=" + q(primary.get("passwordHash"), ""))
+print("BOOT_DEFAULT=" + q(boot.get("defaultEntry"), "cyan1de-linux"))
 print("BOOT_TIMEOUT=" + q(boot.get("timeout"), "3"))
 print("BOOT_EDITOR=" + ("yes" if boot.get("editor", False) else "no"))
 print("BOOT_CONSOLE=" + q(boot.get("consoleMode"), "auto"))
@@ -128,6 +129,8 @@ PY
 
 [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || fail "invalid username: $USERNAME"
 HASH="$PASSWORD_HASH"
+BOOT_DEFAULT="${BOOT_DEFAULT%.conf}"
+BOOT_DEFAULT="${BOOT_DEFAULT:-cyan1de-linux}"
 [ -n "$HASH" ] || fail "no password hash supplied"
 [ -e "/usr/share/zoneinfo/$TIMEZONE" ] || fail "unknown timezone: $TIMEZONE"
 [[ "$LOCALE" =~ ^[A-Za-z_]+\.UTF-8$ ]] || fail "invalid locale: $LOCALE"
@@ -348,6 +351,7 @@ genfstab -U /mnt > /mnt/etc/fstab
 
 step "Installing Cyan1de branding"
 install -Dm0644 /usr/lib/os-release /mnt/usr/lib/os-release
+install -Dm0644 /etc/cyan1de-release /mnt/etc/cyan1de-release
 install -Dm0644 /etc/issue /mnt/etc/issue
 install -Dm0644 /etc/pacman.d/mirrorlist /mnt/etc/pacman.d/mirrorlist
 printf '\n  Welcome to Cyan1de Linux\n\n' > /mnt/etc/motd
@@ -457,7 +461,7 @@ mkinitcpio -P
 # systemd-boot
 bootctl --esp-path=/boot install
 cat > /boot/loader/loader.conf <<EOF
-default cyan1de-linux.conf
+default ${BOOT_DEFAULT}.conf
 timeout ${BOOT_TIMEOUT}
 console-mode ${BOOT_CONSOLE}
 editor ${BOOT_EDITOR}
@@ -486,10 +490,10 @@ fi
 
 step "Cleaning installer files"
 rm -f /mnt/etc/cyan1de/live-installer
-rm -rf /mnt/usr/share/cyan1de/clean-config \
-       /mnt/usr/share/cyan1de/overrides \
-       /mnt/usr/share/cyan1de/full-config
-rm -f /mnt/usr/share/cyan1de/logo.png
+rm -rf /mnt/usr/share/cyan1de/config-snapshot \
+       /mnt/usr/share/cyan1de/quickshell \
+       /mnt/usr/share/cyan1de/installed-extras
+rm -f /mnt/usr/share/cyan1de/packages.target
 rm -f /mnt/usr/local/lib/cyan1de/sync-config.sh
 rm -f /mnt/usr/local/lib/cyan1de/install.sh
 rm -f /mnt/usr/local/lib/cyan1de/tui.sh
@@ -497,8 +501,6 @@ rm -f /tmp/cyan1de-install.json
 rm -f "$LUKS_KEY"
 rm -rf "/mnt/home/$USERNAME/.config/quickshell/installer"
 rm -rf /mnt/etc/skel/.config/quickshell/installer
-rm -f "/mnt/home/$USERNAME/.config/quickshell/topbar/components/InstallPill.qml"
-rm -f /mnt/etc/skel/.config/quickshell/topbar/components/InstallPill.qml
 progress 90
 
 step "Finishing up"

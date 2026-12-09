@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Assemble the live ISO profile: stage the installer, the target desktop
-# configuration and the live-user skeleton.
+# Assemble the live ISO profile: stage the installer, the desktop config
+# snapshot, the distro QML overrides and the live-user skeleton.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SUB="$ROOT/desktop"
+PAYLOAD="$ROOT/payload"
 BUILD="$ROOT/build/profile"
+STAGE="$BUILD/airootfs/usr/share/cyan1de"
 
 if [ ! -f "$SUB/config/quickshell/shell.qml" ]; then
     git -C "$ROOT" submodule update --init --recursive
@@ -15,55 +17,53 @@ rm -rf "$BUILD"
 cp -a "$ROOT/profile" "$BUILD"
 
 SKEL="$BUILD/airootfs/etc/skel"
-CLEAN="$BUILD/airootfs/usr/share/cyan1de/clean-config"
-FULL="$BUILD/airootfs/usr/share/cyan1de/full-config"
-OVERRIDES="$BUILD/airootfs/usr/share/cyan1de/overrides"
+SNAPSHOT="$STAGE/config-snapshot"
+QML="$STAGE/quickshell"
+EXTRAS="$STAGE/installed-extras"
 
-install -d "$SKEL/Pictures/Wallpapers" "$CLEAN" "$FULL" "$OVERRIDES"
+install -d "$SKEL/Pictures/Wallpapers" "$SNAPSHOT" "$QML" "$EXTRAS"
 
 # ---------------------------------------------------------------------------
-# Clean installed configuration (used when GitHub is unreachable)
+# Full config snapshot. Used when GitHub is unreachable, and copied into skel.
 # ---------------------------------------------------------------------------
-cp -a "$SUB/config/quickshell" "$CLEAN/quickshell"
-cp -a "$ROOT/overrides/quickshell/." "$CLEAN/quickshell/"
-cp -a "$SUB/config/hypr" "$CLEAN/hypr"
-install -m 0644 "$ROOT/defaults/settings.json" "$CLEAN/quickshell/settings.json"
-install -m 0644 "$ROOT/defaults/welcome.json" "$CLEAN/quickshell/welcome.json"
-install -m 0644 "$SUB/config/hypr/hypridle.conf" "$CLEAN/hypr/hypridle.conf"
-install -m 0644 "$ROOT/defaults/autostart-installed.lua" \
-    "$CLEAN/hypr/hyprland/autostart.lua"
+cp -a "$SUB/config/quickshell" "$SNAPSHOT/quickshell"
+cp -a "$PAYLOAD/quickshell/." "$SNAPSHOT/quickshell/"
+cp -a "$SUB/config/hypr" "$SNAPSHOT/hypr"
+install -m 0644 "$PAYLOAD/defaults/settings.json" "$SNAPSHOT/quickshell/settings.json"
+install -m 0644 "$PAYLOAD/defaults/welcome.json" "$SNAPSHOT/quickshell/welcome.json"
+install -m 0644 "$SUB/config/hypr/hypridle.conf" "$SNAPSHOT/hypr/hypridle.conf"
+install -m 0644 "$PAYLOAD/defaults/autostart-installed.lua" \
+    "$SNAPSHOT/hypr/hyprland/autostart.lua"
 install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" \
-    "$CLEAN/hypr/hyprland/keybindings.lua"
-install -Dm0644 "$ROOT/defaults/distro.json" "$CLEAN/cyan1de/distro.json"
-rm -f "$CLEAN/quickshell/notification-history.json" \
-      "$CLEAN/quickshell/nightlight.json" \
-      "$CLEAN/quickshell/soft-brightness.json" \
-      "$CLEAN/quickshell/themes.json"
-
-# Distro-only common overrides, staged separately for the installer.
-cp -a "$ROOT/overrides/quickshell" "$OVERRIDES/quickshell"
+    "$SNAPSHOT/hypr/hyprland/keybindings.lua"
+install -Dm0644 "$PAYLOAD/defaults/distro.json" "$SNAPSHOT/cyan1de/distro.json"
+rm -f "$SNAPSHOT/quickshell/notification-history.json" \
+      "$SNAPSHOT/quickshell/nightlight.json" \
+      "$SNAPSHOT/quickshell/soft-brightness.json" \
+      "$SNAPSHOT/quickshell/themes.json"
 
 # ---------------------------------------------------------------------------
-# Full desktop configuration used by the installer on the target
+# Distro QML overrides. Applied on top of the fetched config by the installer.
 # ---------------------------------------------------------------------------
-rm -rf "$FULL"
-install -d "$FULL"
-cp -a "$SUB/config/quickshell/lockscreen" "$FULL/lockscreen"
-install -m 0644 "$SUB/config/hypr/hypridle.conf" "$FULL/hypridle.conf"
-install -m 0644 "$ROOT/defaults/autostart-installed.lua" "$FULL/autostart.lua"
-install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" "$FULL/keybindings.lua"
+cp -a "$PAYLOAD/quickshell/." "$QML/"
 
 # ---------------------------------------------------------------------------
-# Installer backend, TUI and target package list
+# Installed-only extras that replace the portable config defaults.
 # ---------------------------------------------------------------------------
-install -Dm0755 "$ROOT/installer/install.sh" \
-    "$BUILD/airootfs/usr/local/lib/cyan1de/install.sh"
-install -Dm0755 "$ROOT/installer/scripts/sync-config.sh" \
-    "$BUILD/airootfs/usr/local/lib/cyan1de/sync-config.sh"
-install -Dm0755 "$ROOT/installer/tui.sh" \
-    "$BUILD/airootfs/usr/local/lib/cyan1de/tui.sh"
-install -Dm0644 "$ROOT/installer/packages.target" \
-    "$BUILD/airootfs/usr/share/cyan1de/packages.target"
+cp -a "$SUB/config/quickshell/lockscreen" "$EXTRAS/lockscreen"
+install -m 0644 "$SUB/config/hypr/hypridle.conf" "$EXTRAS/hypridle.conf"
+install -m 0644 "$PAYLOAD/defaults/autostart-installed.lua" "$EXTRAS/autostart.lua"
+install -m 0644 "$SUB/config/hypr/hyprland/keybindings.lua" "$EXTRAS/keybindings.lua"
+
+# ---------------------------------------------------------------------------
+# Installer backend, TUI, system info helper and target package list.
+# ---------------------------------------------------------------------------
+LIB="$BUILD/airootfs/usr/local/lib/cyan1de"
+install -Dm0755 "$ROOT/installer/install.sh" "$LIB/install.sh"
+install -Dm0755 "$ROOT/installer/sync-config.sh" "$LIB/sync-config.sh"
+install -Dm0755 "$ROOT/installer/tui.sh" "$LIB/tui.sh"
+install -Dm0755 "$ROOT/installer/sysinfo.sh" "$LIB/sysinfo.sh"
+install -Dm0644 "$ROOT/installer/packages.target" "$STAGE/packages.target"
 
 # Marker used by the live session.
 install -m 0644 "$ROOT/profile/airootfs/etc/cyan1de/live-installer" \
@@ -72,10 +72,10 @@ install -m 0644 "$ROOT/profile/airootfs/etc/cyan1de/live-installer" \
 # Any absolute home path from the author's machine becomes $HOME.
 while IFS= read -r file; do
     sed -i 's|/home/fish|$HOME|g' "$file"
-done < <(grep -rl '/home/fish' "$CLEAN" "$OVERRIDES" "$FULL" 2>/dev/null || true)
+done < <(grep -rl '/home/fish' "$SNAPSHOT" "$QML" "$EXTRAS" 2>/dev/null || true)
 
 # Wallpaper used by the installed desktop and copied to the target.
-install -m 0644 "$ROOT/defaults/wallpapers/eclipse.png" \
+install -m 0644 "$PAYLOAD/defaults/wallpapers/eclipse.png" \
     "$SKEL/Pictures/Wallpapers/eclipse.png"
 
 printf 'NAME="Cyan1de Linux"\nVERSION="%s"\nCONFIG_COMMIT="%s"\nBUILD_DATE="%s"\n' \
