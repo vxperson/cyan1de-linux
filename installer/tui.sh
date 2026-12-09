@@ -40,7 +40,7 @@ export GUM_FILTER_SHOW_HELP=false
 export GUM_TABLE_SHOW_HELP=false
 
 ACCENT=6
-MUTED=8
+MUTED=7
 INK=0
 
 COLS=$(tput cols 2>/dev/null || echo 80)
@@ -471,8 +471,8 @@ draw_progress() {
     for ((i = 0; i < filled; i++)); do bar+="█"; done
     for ((i = 0; i < empty; i++)); do bar+="░"; done
     [ ${#label} -gt "$labelmax" ] && label="${label:0:$((labelmax - 1))}…"
-    printf '\r\033[2K%*s\033[38;5;%sm%s\033[38;5;238m%s\033[0m  %3d%%  %s' \
-        "$CONTENT_PAD" "" "$ACCENT" "$bar" "" "$pct" "$label"
+    printf '\r\033[2K%*s\033[36m%s\033[90m%s\033[0m  %3d%%  %s' \
+        "$CONTENT_PAD" "" "$bar" "" "$pct" "$label"
 }
 
 install_system() {
