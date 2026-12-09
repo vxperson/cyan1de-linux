@@ -110,7 +110,7 @@
     <section class="hero" id="top">
       <div class="hero-copy reveal">
         <h1>A desktop that feels like glass.</h1>
-        <p class="lede">Cyan1de is a calm, tiled Hyprland desktop built on a clean Arch base. Quickshell draws the liquid-glass bar and popups with real backdrop blur and refracted edges &mdash; or turn it off and get the same layout in quiet, solid surfaces.</p>
+        <p class="lede">Cyan1de is an Arch-based netinstall with a Hyprland and Quickshell desktop that is already put together. The settings panel, launcher, bar popups, workspace controls and capture tools all share one config &mdash; with liquid glass over the wallpaper, or solid surfaces when you want them.</p>
         <div class="hero-actions">
           <a class="btn btn-accent" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
             <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -295,46 +295,89 @@
 
       <div class="feature-grid">
         <article class="feature glass reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-layers"/></svg></span>
-          <h3>Tiling that breathes</h3>
-          <p>Hyprland with 5&thinsp;px gaps, 5&thinsp;px window rounding and a cyan-to-teal gradient border. Tiles feel placed, not packed.</p>
-          <span class="feature-meta">gaps 5 &middot; rounding 5 &middot; gradient 45&deg;</span>
+          <span class="feature-icon"><svg class="icon"><use href="#i-sliders"/></svg></span>
+          <h3>Settings for every part</h3>
+          <p>Appearance, windows, effects, input, keybindings, monitors, notifications, autostart, programs, environment, rules and screen capturing, all in one panel.</p>
+          <span class="feature-meta">appearance &middot; windows &middot; effects &middot; rules</span>
         </article>
 
         <article class="feature glass reveal">
           <span class="feature-icon"><svg class="icon"><use href="#i-grid"/></svg></span>
-          <h3>A bar that gets out of the way</h3>
-          <p>Unified wrap by default, with workspaces, clock, tray and status. Move it to any edge, switch to pills or an island layout, or hide elements you never use.</p>
-          <span class="feature-meta">top / bottom / left / right</span>
+          <h3>Ten workspaces, one scratchpad</h3>
+          <p>Keyboard-driven tiling with 5&thinsp;px gaps, rounding and gradient borders. Move windows, split the layout, or keep a scratchpad a keypress away.</p>
+          <span class="feature-meta">10 workspaces &middot; scratchpad &middot; window rules</span>
         </article>
 
         <article class="feature glass reveal">
           <span class="feature-icon"><svg class="icon"><use href="#i-search"/></svg></span>
-          <h3>A launcher that does a little more</h3>
-          <p>Apps, files, web search, calculator and clipboard history. Open it from the bar or with a keybind; the glass panel follows the theme.</p>
-          <span class="feature-meta">apps &middot; files &middot; web &middot; calc</span>
-        </article>
-
-        <article class="feature glass reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-sliders"/></svg></span>
-          <h3>Settings for the whole desktop</h3>
-          <p>Appearance, bar, effects, monitors, autostart, language and the distro bootloader page. Every change writes the same config the desktop reads.</p>
-          <span class="feature-meta">appearance &middot; effects &middot; bar &middot; boot</span>
+          <h3>A launcher with actions</h3>
+          <p>Apps, files, calculator results, web searches, clipboard history and an emoji picker. Type a sum or a path and it does the obvious thing.</p>
+          <span class="feature-meta">apps &middot; files &middot; calc &middot; web &middot; clipboard</span>
         </article>
 
         <article class="feature glass reveal">
           <span class="feature-icon"><svg class="icon"><use href="#i-bell"/></svg></span>
-          <h3>Notifications that stay quiet</h3>
-          <p>Calendar, media and notifications share one popup. Volume and brightness use the same OSD language; nothing shouts.</p>
-          <span class="feature-meta">calendar &middot; media &middot; OSD</span>
+          <h3>A panel that answers</h3>
+          <p>Clock and calendar, media, notifications, Bluetooth, network, volume, brightness and battery in one wrap, with popups anchored to the bar.</p>
+          <span class="feature-meta">calendar &middot; media &middot; OSD &middot; quick actions</span>
         </article>
 
         <article class="feature glass reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-lock"/></svg></span>
-          <h3>Lock, idle and a real boot entry</h3>
-          <p>The installed system gets the full lock screen, idle dimming and locking, plus a distro Settings page for the systemd-boot timeout and editor.</p>
-          <span class="feature-meta">lock &middot; idle &middot; systemd-boot</span>
+          <span class="feature-icon"><svg class="icon"><use href="#i-camera"/></svg></span>
+          <h3>Clips and recordings</h3>
+          <p>A replay buffer keeps the last minute ready to save. Clip length, resolution, refresh rate and quality are adjustable, with desktop and microphone audio on separate channels.</p>
+          <span class="feature-meta">replay buffer &middot; record &middot; discord presence</span>
         </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-code"/></svg></span>
+          <h3>Readable, portable config</h3>
+          <p>Lua for Hyprland, QML for Quickshell, and plain files you can read, diff and back up. The installer keeps timestamped copies of what you had.</p>
+          <span class="feature-meta">lua &middot; qml &middot; plain files &middot; backups</span>
+        </article>
+      </div>
+
+      <div class="proof-head reveal">
+        <h3>From the config</h3>
+        <p>These are screenshots from the cyan1de repository, not mockups.</p>
+      </div>
+
+      <div class="proof-grid">
+        <figure class="proof">
+          <img src="assets/pages/easy_to_configure_settings.png" alt="The settings panel on the Appearance page." loading="lazy" width="1920" height="1080">
+          <figcaption><strong>Settings</strong> Appearance, panel, theme and cursor in one place.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/keybind_settings.png" alt="The keybindings page in the settings panel." loading="lazy" width="1143" height="754">
+          <figcaption><strong>Keybindings</strong> Shortcuts are edited, captured and reset here.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/monitor_settings.png" alt="The monitor settings page." loading="lazy" width="1127" height="748">
+          <figcaption><strong>Monitors</strong> Resolution, refresh rate, scale and orientation.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/launcher.png" alt="The cyan1de launcher with application results." loading="lazy" width="669" height="534">
+          <figcaption><strong>Launcher</strong> Apps, files, calculator results and web search.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/emoji_picker_clipboard_history.png" alt="The emoji picker and clipboard history." loading="lazy" width="578" height="492">
+          <figcaption><strong>Emoji and clipboard</strong> Both one shortcut away.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/calendar_element.png" alt="The calendar, notifications and media popup." loading="lazy" width="731" height="571">
+          <figcaption><strong>Calendar and media</strong> The clock popup, notifications and playback controls.</figcaption>
+        </figure>
+      </div>
+
+      <div class="proof-grid proof-grid-pair">
+        <figure class="proof">
+          <img src="assets/pages/clipping.png" alt="The replay clip settings." loading="lazy" width="835" height="380">
+          <figcaption><strong>Replay clips</strong> A rolling buffer, clip length, quality and audio input.</figcaption>
+        </figure>
+        <figure class="proof">
+          <img src="assets/pages/recording.png" alt="The screen recording settings." loading="lazy" width="894" height="603">
+          <figcaption><strong>Recording</strong> Desktop and microphone audio on separate channels.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -382,7 +425,7 @@
           </div>
           <figcaption>
             <span class="shot-kicker">Shot 02 &middot; Launcher</span>
-            <p>Open the launcher from the top bar and type something small, like <code>settings</code>. Show the glass panel, the search field and a few app results. Keep the bar visible behind it.</p>
+            <p>Open the launcher from the top bar and type <code>fi</code>. Show the glass panel, the search field and the app results, with the bar visible behind it.</p>
             <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
             <code class="shot-file">assets/shots/launcher.png</code>
           </figcaption>
