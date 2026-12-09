@@ -11,6 +11,13 @@ CONFIG="/tmp/cyan1de-install.json"
 LOG="/tmp/cyan1de-install.log"
 BACKEND="/usr/local/lib/cyan1de/install.sh"
 
+# Remove config/log files left by a previous run under another user.
+for stale in "$CONFIG" "$LOG"; do
+    if [ -e "$stale" ] && [ ! -w "$stale" ]; then
+        sudo -n rm -f "$stale" 2>/dev/null || true
+    fi
+done
+
 language_label=""
 locale=""
 timezone=""
@@ -189,12 +196,15 @@ draw_footer() {
     case "$WIDGET_MODE" in
         form) hint="Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
         search) hint="Type to search   Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
+        simple) hint="Enter reboot" ;;
         *) hint="↑↓ move   Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
     esac
-    if [ "$EXPLORER" = 1 ]; then
-        hint+="   Tab close"
-    else
-        hint+="   Tab explorer"
+    if [ "$WIDGET_MODE" != "simple" ]; then
+        if [ "$EXPLORER" = 1 ]; then
+            hint+="   Tab close"
+        else
+            hint+="   Tab explorer"
+        fi
     fi
     [ ${#hint} -gt $((COLS - 3)) ] && hint="${hint:0:$((COLS - 6))}..."
     printf '\033[%d;2H%s%s%s' "$R_FOOT" "$G" "$hint" "$R" >&3
@@ -330,7 +340,7 @@ choose() {
         done
         MENU_SELECTED=""
     fi
-    WIDGET_MODE=list
+    [ "$WIDGET_MODE" = "simple" ] || WIDGET_MODE=list
     while true; do
         draw_page
         draw_options "$R_LIST" "$cur" "${opts[@]}"
@@ -846,6 +856,7 @@ install_system() {
     ERROR=""
     draw_page
     CHOOSE_SELECTED=""
+    WIDGET_MODE=simple
     local action
     choose "" "Reboot" || exit 0
     action="$MENU_RESULT"
