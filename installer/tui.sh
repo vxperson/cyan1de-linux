@@ -237,7 +237,11 @@ draw_error() {
 draw_footer() {
     local hint
     if [ "$FOCUS" = explorer ]; then
-        hint="↑↓ select   Enter open   Tab Switch menus"
+        if [ "$EXPLORER_CUR" -eq 5 ] && ! review_ready; then
+            hint="Review locked   finish the other sections   Tab Switch menus"
+        else
+            hint="↑↓ select   Enter open   Tab Switch menus"
+        fi
     else
         case "$WIDGET_MODE" in
             form) hint="Enter $FOOTER_ACTION   Esc $FOOTER_ESC   Tab Switch menus" ;;
@@ -281,6 +285,7 @@ keys() {
 }
 
 toggle_focus() {
+    [ "$SIDEBAR" = 1 ] || return 0
     if [ "$FOCUS" = explorer ]; then
         FOCUS=main
     else
