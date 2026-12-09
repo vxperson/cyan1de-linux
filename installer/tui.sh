@@ -490,7 +490,17 @@ choose() {
                 fi
                 ;;
             ENTER) MENU_RESULT="${opts[$cur]}"; return 0 ;;
-            ESC) return 1 ;;
+            ESC)
+                if [ "$CURRENT_NUMBER" -eq 1 ]; then
+                    toggle_focus
+                    draw_sidebar
+                    draw_footer
+                    off=$(option_offset "$cur" "$visible")
+                    draw_option_row "$((R_LIST + cur - off))" "$cur" "$cur" "${opts[$cur]}"
+                else
+                    return 1
+                fi
+                ;;
             TAB)
                 toggle_focus
                 draw_sidebar
@@ -693,7 +703,7 @@ search_select() {
 
 language_form() {
     section 1 "Language" "Choose the language for the installed system."
-    keys cancel
+    keys explorer
     local choice
     MENU_SELECTED="$language_label"
     choose "" \
