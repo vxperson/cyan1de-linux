@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Cyan1de Linux terminal installer.
 #
-# A linear gum wizard. Each step is a single screen: pick a value and the
-# installer advances and Esc goes back. The account step collects
-# the user details and the review step starts the install backend.
+# A compact full-screen wizard. Tab toggles the left step explorer. Esc goes
+# back, Enter confirms. Text and password fields are drawn in place; errors
+# appear in a red box instead of scrolling the screen.
 set -u
 export TERM="${TERM:-linux}"
 
@@ -25,62 +25,63 @@ hostname=""
 hostname_input=""
 password_hash=""
 CHOOSE_SELECTED=""
-
-# 0 = next step, 1 = back, 2 = cancel. Every form sets this before returning.
+MENU_SELECTED=""
 FORM_RESULT=0
 
+CURRENT_NUMBER=1
+CURRENT_TITLE=""
+CURRENT_HINT=""
+TOP_RIGHT=""
+NO_SUMMARY=0
+ERROR=""
+EXPLORER=0
+WIDGET_MODE="list"
+FOOTER_ESC="back"
+FOOTER_ACTION="select"
+
 # The live ISO runs this on tty1. The console needs a Unicode font for the
-# borders, arrows and progress bar; this is a no-op in a terminal emulator.
+# borders, arrows and cursor; this is a no-op in a terminal emulator.
 if [ -t 0 ] && command -v setfont >/dev/null 2>&1; then
     setfont Lat2-Terminus16 2>/dev/null || true
 fi
 
-export GUM_CHOOSE_HEIGHT=14
-export GUM_FILTER_HEIGHT=12
-export GUM_CHOOSE_SHOW_HELP=false
-export GUM_CONFIRM_SHOW_HELP=false
-export GUM_INPUT_SHOW_HELP=false
-export GUM_FILTER_SHOW_HELP=false
-export GUM_TABLE_SHOW_HELP=false
+read -r ROWS COLS < <(stty size < /dev/tty 2>/dev/null || echo "24 80")
+case "${ROWS:-}" in ''|*[!0-9]*) ROWS=24 ;; esac
+case "${COLS:-}" in ''|*[!0-9]*) COLS=80 ;; esac
 
-ACCENT=6
-MUTED=7
-INK=0
-
-COLS=$(tput cols 2>/dev/null || echo 80)
-ROWS=$(tput lines 2>/dev/null || echo 25)
-UI_WIDTH=73
-[ "$COLS" -lt 79 ] && UI_WIDTH=$((COLS - 6))
-[ "$UI_WIDTH" -lt 41 ] && UI_WIDTH=41
-[ $((UI_WIDTH % 2)) -eq 0 ] && UI_WIDTH=$((UI_WIDTH - 1))
-PAD=$(( (COLS - UI_WIDTH) / 2 ))
-[ "$PAD" -lt 0 ] && PAD=0
-CONTENT_PAD=$((PAD + 2))
-# gum pads list lines with tabs, so snap the content column to a tab stop.
-CONTENT_PAD=$(( ((CONTENT_PAD + 7) / 8) * 8 ))
-CELL=$(( (UI_WIDTH - 3) / 2 ))
-VALUE_W=$((CELL - 11))
-[ "$VALUE_W" -lt 6 ] && VALUE_W=6
-TOP=$(( (ROWS - 36) / 2 ))
-[ "$TOP" -lt 1 ] && TOP=1
-HEADER_PAD="0 4"
-if [ "$ROWS" -lt 34 ]; then
-    TOP=0
-    GUM_CHOOSE_HEIGHT=$((ROWS - 19))
-    [ "$GUM_CHOOSE_HEIGHT" -lt 5 ] && GUM_CHOOSE_HEIGHT=5
-    GUM_FILTER_HEIGHT=$GUM_CHOOSE_HEIGHT
-fi
+exec 3>/dev/tty
+R=$'\033[0m'
+B=$'\033[1m'
+C=$'\033[36m'
+G=$'\033[90m'
+RED=$'\033[31m'
+BG=$'\033[46m'
+FG=$'\033[30m'
 
 TOTAL_STEPS=6
+STEP_NAMES=(Language Timezone Keyboard Disk Account Review)
 
-trap 'tput cnorm 2>/dev/null || true' EXIT
+if [ "$ROWS" -ge 28 ]; then
+    R_TITLE=4
+    R_HINT=5
+    R_SUM=7
+else
+    R_TITLE=3
+    R_HINT=4
+    R_SUM=6
+fi
+
+trap 'printf "\033[?25h" >&3 2>/dev/null; tput cnorm 2>/dev/null || true' EXIT
 trap 'cancel' INT
+printf '\033[?25l' >&3
 
-header() {
-    clear
-    gum style --border normal --border-foreground "$ACCENT" \
-        --foreground "$ACCENT" --bold --padding "$HEADER_PAD" --margin "$TOP $PAD 1 $PAD" \
-        --width "$UI_WIDTH" --align center "Cyan1de Linux"
+bar() {
+    local count="$1" text=""
+    while [ "$count" -gt 0 ]; do
+        text+="─"
+        count=$((count - 1))
+    done
+    printf '%s' "$text"
 }
 
 clip() {
@@ -92,118 +93,367 @@ clip() {
     fi
 }
 
-bar() {
-    local count="$1" text=""
-    while [ "$count" -gt 0 ]; do
-        text+="─"
-        count=$((count - 1))
+layout() {
+    if [ "$EXPLORER" = 1 ] && [ "$COLS" -ge 72 ]; then
+        SIDEBAR=1
+        MAIN_X=24
+        CONTENT_W=$((COLS - MAIN_X - 3))
+        [ "$CONTENT_W" -gt 72 ] && CONTENT_W=72
+    else
+        SIDEBAR=0
+        CONTENT_W=$((COLS - 8))
+        [ "$CONTENT_W" -gt 72 ] && CONTENT_W=72
+        [ "$CONTENT_W" -lt 30 ] && CONTENT_W=30
+        MAIN_X=$(( (COLS - CONTENT_W) / 2 + 1 ))
+    fi
+    [ "$CONTENT_W" -lt 30 ] && CONTENT_W=30
+    COL_W=$(( (CONTENT_W - 1) / 2 ))
+    R_FOOT=$ROWS
+    local base
+    base=$((R_SUM + 4))
+    [ "$NO_SUMMARY" = 1 ] && base=$R_SUM
+    R_ERR=$base
+    if [ -n "$ERROR" ]; then
+        R_LIST=$((R_ERR + 4))
+    else
+        R_LIST=$base
+    fi
+}
+
+clear_screen() {
+    printf '\033[2J\033[H' >&3
+}
+
+draw_topbar() {
+    printf '\033[H' >&3
+    printf '%s%s  Cyan1de Linux%s' "$C" "$B" "$R" >&3
+    local right="${TOP_RIGHT:-$CURRENT_NUMBER/$TOTAL_STEPS  $CURRENT_TITLE}"
+    local col=$((COLS - ${#right} - 1))
+    [ "$col" -lt 18 ] && col=18
+    printf '\033[1;%dH%s%s%s' "$col" "$G" "$right" "$R" >&3
+    printf '\033[2;1H%s%s%s' "$G" "$(bar "$COLS")" "$R" >&3
+}
+
+draw_sidebar() {
+    local i row mark color name
+    printf '\033[3;2H%sEXPLORER%s' "$G" "$R" >&3
+    printf '\033[4;2H%s%s%s' "$G" "$(bar 18)" "$R" >&3
+    for ((i = 0; i < TOTAL_STEPS; i++)); do
+        row=$((6 + i))
+        name="${STEP_NAMES[$i]}"
+        if [ "$i" -lt $((CURRENT_NUMBER - 1)) ]; then
+            mark="*"; color="$C"
+        elif [ "$i" -eq $((CURRENT_NUMBER - 1)) ]; then
+            mark="›"; color="$B$C"
+        else
+            mark="·"; color="$G"
+        fi
+        printf '\033[%d;2H%s%s%s %s%s%s' "$row" "$color" "$mark" "$R" "$color" "$name" "$R" >&3
     done
-    printf '%s' "$text"
+    for ((row = 3; row < ROWS; row++)); do
+        printf '\033[%d;20H%s│%s' "$row" "$G" "$R" >&3
+    done
 }
 
-summary_row() {
-    local c1 c2 n1 n2
-    c1=" $(printf '%-9s' "$1") $(clip "$2" "$VALUE_W")"
-    c2=" $(printf '%-9s' "$3") $(clip "$4" "$VALUE_W")"
-    n1=$((CELL - ${#c1}))
-    n2=$((CELL - ${#c2}))
-    [ "$n1" -lt 0 ] && n1=0
-    [ "$n2" -lt 0 ] && n2=0
-    printf '%*s│%s%*s│%s%*s│\n' "$PAD" "" "$c1" "$n1" "" "$c2" "$n2" ""
+draw_summary_row() {
+    local row=$1 l1=$2 v1=$3 l2=$4 v2=$5
+    local val1 val2 n
+    val1=$(clip "$v1" $((COL_W - 12)))
+    printf '\033[%d;%dH%s%-9s%s  %s' "$row" "$MAIN_X" "$G" "$l1" "$R" "$val1" >&3
+    n=$((COL_W - 9 - 2 - ${#val1}))
+    [ "$n" -lt 0 ] && n=0
+    printf '%*s' "$n" "" >&3
+    printf '%s│%s ' "$G" "$R" >&3
+    val2=$(clip "$v2" $((CONTENT_W - COL_W - 14)))
+    printf '%s%-9s%s  %s' "$G" "$l2" "$R" "$val2" >&3
 }
 
-summary_table() {
-    local edge
-    edge=$(bar "$CELL")
-    printf '%*s┌%s┬%s┐\n' "$PAD" "" "$edge" "$edge"
-    summary_row Language "${language_label:--}" Keyboard "${keyboard_label:--}"
-    summary_row Timezone "${timezone_label:--}" Disk "${disk:--}"
-    summary_row User "${username:--}" Host "${hostname:-cyan1de}"
-    printf '%*s└%s┴%s┘\n' "$PAD" "" "$edge" "$edge"
+draw_summary() {
+    [ "$NO_SUMMARY" = 1 ] && return 0
+    draw_summary_row "$R_SUM" Language "${language_label:--}" Keyboard "${keyboard_label:--}"
+    draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "${disk:--}"
+    draw_summary_row "$((R_SUM + 2))" User "${username:--}" Host "${hostname:-cyan1de}"
+}
+
+draw_error() {
+    local w=$((CONTENT_W - 2)) msg
+    [ "$w" -gt 62 ] && w=62
+    msg=$(clip "$ERROR" $((w - 4)))
+    printf '\033[%d;%dH%s┌─ Error %s┐%s' "$R_ERR" "$MAIN_X" "$RED" "$(bar $((w - 10)))" "$R" >&3
+    printf '\033[%d;%dH%s│%s %-*s %s│%s' "$((R_ERR + 1))" "$MAIN_X" "$RED" "$R" "$((w - 4))" "$msg" "$RED" "$R" >&3
+    printf '\033[%d;%dH%s└%s┘%s' "$((R_ERR + 2))" "$MAIN_X" "$RED" "$(bar $((w - 2)))" "$R" >&3
+}
+
+draw_footer() {
+    local hint
+    case "$WIDGET_MODE" in
+        form) hint="Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
+        search) hint="Type to search   Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
+        *) hint="↑↓ move   Enter $FOOTER_ACTION   Esc $FOOTER_ESC" ;;
+    esac
+    if [ "$EXPLORER" = 1 ]; then
+        hint+="   Tab close"
+    else
+        hint+="   Tab explorer"
+    fi
+    [ ${#hint} -gt $((COLS - 3)) ] && hint="${hint:0:$((COLS - 6))}..."
+    printf '\033[%d;2H%s%s%s' "$R_FOOT" "$G" "$hint" "$R" >&3
+}
+
+draw_page() {
+    layout
+    clear_screen
+    draw_topbar
+    [ "$SIDEBAR" = 1 ] && draw_sidebar
+    printf '\033[%d;%dH%s%s%s%s' "$R_TITLE" "$MAIN_X" "$B$C" "$CURRENT_TITLE" "$R" "" >&3
+    printf '\033[%d;%dH%s%s%s' "$R_HINT" "$MAIN_X" "$G" "$CURRENT_HINT" "$R" >&3
+    draw_summary
+    [ -n "$ERROR" ] && draw_error
+    draw_footer
 }
 
 section() {
-    local number="$1" title="$2" hint="${3:-}" mode="${4:-}"
-    header
-    gum style --foreground "$ACCENT" --bold --margin "1 $PAD" \
-        "$number/$TOTAL_STEPS  $title"
-    [ -n "$hint" ] && gum style --foreground "$MUTED" --margin "0 $PAD" "$hint"
-    echo
-    [ "$mode" = "plain" ] || summary_table
-    echo
+    CURRENT_NUMBER="$1"
+    CURRENT_TITLE="$2"
+    CURRENT_HINT="${3:-}"
+    NO_SUMMARY=0
+    ERROR=""
+    TOP_RIGHT=""
+    draw_page
 }
 
 keys() {
-    local escape="$1" action="${2:-select}" layout="${3:-list}"
-    printf '%*s' "$CONTENT_PAD" ""
-    case "$layout" in
-        list) printf '\033[36m↑/↓\033[0m move    ' ;;
-        search) printf '\033[36mType\033[0m to search    ' ;;
-    esac
-    printf '\033[36mEnter\033[0m %s    \033[36mEsc\033[0m %s\n' "$action" "$escape"
-    echo
-    return 0
+    FOOTER_ESC="$1"
+    FOOTER_ACTION="${2:-select}"
+    WIDGET_MODE="${3:-list}"
+}
+
+toggle_explorer() {
+    [ "$COLS" -lt 72 ] && return 0
+    if [ "$EXPLORER" = 1 ]; then
+        EXPLORER=0
+    else
+        EXPLORER=1
+    fi
 }
 
 note() {
-    gum style --foreground "$MUTED" --margin "0 $CONTENT_PAD" "$1"
+    ERROR="$1"
 }
 
 fail() {
-    gum style --foreground 1 --margin "1 $PAD" "$1"
+    printf '\033[?25h' >&3 2>/dev/null || true
+    printf '%s%s%s\n' "$RED" "$1" "$R"
     echo
     read -r -p "Press Enter to close..." _ 2>/dev/null || true
     exit 1
 }
 
 cancel() {
-    tput cnorm 2>/dev/null || true
+    printf '\033[?25h' >&3 2>/dev/null || true
     echo
-    gum style --foreground 1 --margin "1 $PAD" "Installation cancelled."
+    printf '%sInstallation cancelled.%s\n' "$RED" "$R"
     exit 130
+}
+
+read_key() {
+    local k rest
+    KEY=""
+    IFS= read -rsn1 k < /dev/tty || { KEY=OTHER; return; }
+    if [ -z "$k" ]; then
+        KEY=ENTER
+        return
+    fi
+    case "$k" in
+        $'\t') KEY=TAB ;;
+        $'\x7f'|$'\b') KEY=BACKSPACE ;;
+        $'\x1b')
+            IFS= read -rsn2 -t 0.05 rest < /dev/tty || rest=""
+            case "$rest" in
+                "[A") KEY=UP ;;
+                "[B") KEY=DOWN ;;
+                "[C") KEY=RIGHT ;;
+                "[D") KEY=LEFT ;;
+                "") KEY=ESC ;;
+                *) KEY=OTHER ;;
+            esac
+            ;;
+        $'\x03') KEY=CTRL_C ;;
+        *) KEY=CHAR; CHAR="$k" ;;
+    esac
+}
+
+draw_options() {
+    local start=$1 cur=$2
+    shift 2
+    local -a opts=("$@")
+    local n=${#opts[@]}
+    local visible=$((R_FOOT - start - 1))
+    [ "$visible" -lt 3 ] && visible=3
+    local offset=0
+    [ "$cur" -ge "$visible" ] && offset=$((cur - visible + 1))
+    local i idx row text pad bg fg
+    for ((i = 0; i < visible; i++)); do
+        idx=$((offset + i))
+        [ "$idx" -ge "$n" ] && break
+        row=$((start + i))
+        if [ "$idx" -eq "$cur" ]; then
+            text="› ${opts[$idx]}"
+            bg="$BG"; fg="$FG"
+        else
+            text="  ${opts[$idx]}"
+            bg=""; fg=""
+        fi
+        if [ ${#text} -gt "$CONTENT_W" ]; then
+            text="${text:0:$((CONTENT_W - 3))}..."
+        fi
+        pad=$((CONTENT_W - ${#text}))
+        [ "$pad" -lt 0 ] && pad=0
+        printf '\033[%d;%dH%s%s%s%*s%s' "$row" "$MAIN_X" "$bg" "$fg" "$text" "$pad" "" "$R" >&3
+    done
+    if [ "$offset" -gt 0 ]; then
+        printf '\033[%d;%dH%s↑ more%s' "$((start - 1))" "$MAIN_X" "$G" "$R" >&3
+    fi
+    if [ $((offset + visible)) -lt "$n" ]; then
+        printf '\033[%d;%dH%s↓ more%s' "$((start + visible))" "$MAIN_X" "$G" "$R" >&3
+    fi
 }
 
 choose() {
     local header="$1"
     shift
-    local args=(--cursor.foreground "$ACCENT"
-        --header.foreground "$ACCENT" --selected.foreground "$INK"
-        --selected.background "$ACCENT" --cursor-prefix "› "
-        --selected-prefix "* " --unselected-prefix "  "
-        --padding "0 0 0 $CONTENT_PAD")
-    args+=(--header "$header")
-    [ -n "$CHOOSE_SELECTED" ] && args+=(--selected "$CHOOSE_SELECTED")
-    gum choose "${args[@]}" "$@"
+    local -a opts=("$@")
+    local n=${#opts[@]} cur=0 i
+    if [ -n "$MENU_SELECTED" ]; then
+        for ((i = 0; i < n; i++)); do
+            [ "${opts[$i]}" = "$MENU_SELECTED" ] && cur=$i && break
+        done
+        MENU_SELECTED=""
+    fi
+    WIDGET_MODE=list
+    while true; do
+        draw_page
+        draw_options "$R_LIST" "$cur" "${opts[@]}"
+        read_key
+        case "$KEY" in
+            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)) ;;
+            DOWN) [ "$cur" -lt $((n - 1)) ] && cur=$((cur + 1)) ;;
+            ENTER) MENU_RESULT="${opts[$cur]}"; return 0 ;;
+            ESC) return 1 ;;
+            TAB) toggle_explorer ;;
+            CTRL_C) return 130 ;;
+        esac
+    done
+}
+
+draw_input() {
+    local label=$1 value=$2 placeholder=$3 mask=${4:-0}
+    local shown="$value"
+    [ "$mask" = 1 ] && shown=$(printf '%*s' "${#value}" "" | tr ' ' '*')
+    printf '\033[%d;%dH%s%s%s  ' "$R_LIST" "$MAIN_X" "$B$C" "$label" "$R" >&3
+    if [ -z "$value" ]; then
+        printf '%s%s%s' "$G" "$placeholder" "$R" >&3
+    else
+        printf '%s' "$shown" >&3
+    fi
+    printf '\033[7m \033[0m' >&3
+}
+
+ask_input() {
+    local label=$1 placeholder=$2 value="${3:-}"
+    local buf="$value"
+    WIDGET_MODE=form
+    while true; do
+        draw_page
+        draw_input "$label" "$buf" "$placeholder"
+        read_key
+        case "$KEY" in
+            ENTER) INPUT_RESULT="$buf"; return 0 ;;
+            ESC) return 1 ;;
+            TAB) toggle_explorer ;;
+            CTRL_C) return 130 ;;
+            BACKSPACE) buf="${buf%?}" ;;
+            CHAR) buf+="$CHAR" ;;
+        esac
+        ERROR=""
+    done
+}
+
+ask_password() {
+    local label=$1
+    local buf=""
+    WIDGET_MODE=form
+    while true; do
+        draw_page
+        draw_input "$label" "$buf" "At least 6 characters" 1
+        read_key
+        case "$KEY" in
+            ENTER) INPUT_RESULT="$buf"; return 0 ;;
+            ESC) return 1 ;;
+            TAB) toggle_explorer ;;
+            CTRL_C) return 130 ;;
+            BACKSPACE) buf="${buf%?}" ;;
+            CHAR) buf+="$CHAR" ;;
+        esac
+        ERROR=""
+    done
 }
 
 input() {
-    local prompt="$1" placeholder="$2" value="${3:-}"
-    local args=(--prompt "$prompt" --placeholder "$placeholder"
-        --prompt.foreground "$ACCENT" --cursor.foreground "$ACCENT"
-        --placeholder.foreground "$MUTED" --padding "0 0 0 $CONTENT_PAD")
-    [ -n "$value" ] && args+=(--value "$value")
-    gum input "${args[@]}"
+    ask_input "$1" "$2" "${3:-}"
 }
 
 password_input() {
-    local prompt="$1"
-    gum input --password --prompt "$prompt" --placeholder "At least 6 characters" \
-        --prompt.foreground "$ACCENT" --cursor.foreground "$ACCENT" \
-        --placeholder.foreground "$MUTED" --padding "0 0 0 $CONTENT_PAD"
+    ask_password "$1"
 }
 
-rule() {
-    local line="" i
-    for ((i = 0; i < UI_WIDTH; i++)); do line+="─"; done
-    gum style --foreground "$MUTED" --margin "1 $PAD 0 $PAD" "$line"
+search_select() {
+    local q="" cur=0
+    local -a results=()
+    WIDGET_MODE=search
+    while true; do
+        results=()
+        local tz priority
+        priority=${timezone:-$DEFAULT_TZ}
+        if [ -n "$priority" ] && { [ -z "$q" ] || [[ "${priority,,}" == *"${q,,}"* ]]; }; then
+            results+=("$priority")
+        fi
+        for tz in "${TZ_ALL[@]}"; do
+            [ "$tz" = "$priority" ] && continue
+            if [ -z "$q" ] || [[ "${tz,,}" == *"${q,,}"* ]]; then
+                results+=("$tz")
+            fi
+        done
+        [ "$cur" -ge "${#results[@]}" ] && cur=0
+        draw_page
+        printf '\033[%d;%dH%sSearch%s  %s%s' "$R_LIST" "$MAIN_X" "$B$C" "$R" "$q" >&3
+        printf '\033[7m \033[0m' >&3
+        draw_options "$((R_LIST + 2))" "$cur" "${results[@]}"
+        read_key
+        case "$KEY" in
+            CHAR) q+="$CHAR"; cur=0; ERROR="" ;;
+            BACKSPACE) q="${q%?}"; cur=0; ERROR="" ;;
+            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)) ;;
+            DOWN) [ "$cur" -lt $((${#results[@]} - 1)) ] && cur=$((cur + 1)) ;;
+            ENTER)
+                if [ ${#results[@]} -gt 0 ]; then
+                    SEARCH_RESULT="${results[$cur]}"
+                    return 0
+                fi
+                ;;
+            ESC) return 1 ;;
+            TAB) toggle_explorer ;;
+            CTRL_C) return 130 ;;
+        esac
+    done
 }
 
 language_form() {
     section 1 "Language" "Choose the language for the installed system."
     keys cancel
-    local choice rc
-    CHOOSE_SELECTED="$language_label"
-    choice=$(choose "" \
+    local choice
+    MENU_SELECTED="$language_label"
+    choose "" \
         "English (United States)" \
         "English (United Kingdom)" \
         "Deutsch (Deutschland)" \
@@ -216,12 +466,13 @@ language_form() {
         "Russian" \
         "Japanese" \
         "Chinese (Simplified)" \
-        "Turkish")
-    rc=$?
-    CHOOSE_SELECTED=""
-    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-    if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
-
+        "Turkish"
+    case $? in
+        130) FORM_RESULT=2; return ;;
+        0) ;;
+        *) FORM_RESULT=1; return ;;
+    esac
+    choice="$MENU_RESULT"
     language_label="$choice"
     case "$choice" in
         "English (United States)") locale="en_US.UTF-8" ;;
@@ -243,32 +494,27 @@ language_form() {
 }
 
 timezone_form() {
-    section 2 "Timezone" "Type to search, or press Enter to keep the current zone."
+    section 2 "Timezone" "Type to search, or accept the current zone."
     keys back select search
-    local current choice rc list
-    current=${timezone:-$(timedatectl show -p Timezone --value 2>/dev/null)}
-    [ -n "$current" ] || current="UTC"
-    list=$(printf '%s\n' "$current"
-        timedatectl list-timezones 2>/dev/null | grep -vxF "$current")
-    choice=$(printf '%s\n' "$list" | gum filter \
-        --height "${GUM_FILTER_HEIGHT:-12}" \
-        --placeholder "Search timezones, e.g. Europe/Berlin" \
-        --padding "0 0 0 $CONTENT_PAD" \
-        --match.foreground "$ACCENT" --prompt.foreground "$ACCENT")
-    rc=$?
-    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-    if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
+    local choice
+    search_select
+    case $? in
+        130) FORM_RESULT=2; return ;;
+        0) ;;
+        *) FORM_RESULT=1; return ;;
+    esac
+    choice="$SEARCH_RESULT"
     timezone="$choice"
     timezone_label="$choice"
     FORM_RESULT=0
 }
 
 keyboard_form() {
-    section 3 "Keyboard" "This layout is used by the console and the Hyprland session."
+    section 3 "Keyboard" "Used by the console and the Hyprland session."
     keys back
-    local choice rc
-    CHOOSE_SELECTED="$keyboard_label"
-    choice=$(choose "" \
+    local choice
+    MENU_SELECTED="$keyboard_label"
+    choose "" \
         "English (US)" \
         "English (UK)" \
         "German" \
@@ -282,12 +528,13 @@ keyboard_form() {
         "Russian" \
         "Japanese" \
         "Chinese" \
-        "Turkish")
-    rc=$?
-    CHOOSE_SELECTED=""
-    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-    if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
-
+        "Turkish"
+    case $? in
+        130) FORM_RESULT=2; return ;;
+        0) ;;
+        *) FORM_RESULT=1; return ;;
+    esac
+    choice="$MENU_RESULT"
     keyboard_label="$choice"
     case "$choice" in
         "English (US)") keyboard="us" ;;
@@ -326,10 +573,9 @@ live_disk() {
 disk_form() {
     section 4 "Target disk" "Everything on the selected disk will be erased."
     keys back
-    local root live line device options=() choice rc
+    local root live line device options=() choice
     root=$(root_disk)
     live=$(live_disk)
-
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         device=${line%% *}
@@ -338,15 +584,15 @@ disk_form() {
         [ -n "$root" ] && [ "$device" = "/dev/$root" ] && continue
         options+=("$line")
     done < <(lsblk -dpno NAME,SIZE,MODEL 2>/dev/null)
-
     [ ${#options[@]} -gt 0 ] || fail "No installable disks found."
-    CHOOSE_SELECTED="$disk_line"
-    choice=$(choose "" "${options[@]}")
-    rc=$?
-    CHOOSE_SELECTED=""
-    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-    if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
-
+    MENU_SELECTED="$disk_line"
+    choose "" "${options[@]}"
+    case $? in
+        130) FORM_RESULT=2; return ;;
+        0) ;;
+        *) FORM_RESULT=1; return ;;
+    esac
+    choice="$MENU_RESULT"
     disk_line="$choice"
     disk=${choice%% *}
     FORM_RESULT=0
@@ -355,96 +601,84 @@ disk_form() {
 user_form() {
     section 5 "Account" "This user owns the installed desktop."
     keys back confirm form
-    local value rc password password_confirm
+    local value rc
 
     while true; do
-        value=$(input "Username> " "e.g. cyan" "$username")
+        input "Username" "e.g. cyan" "$username"
         rc=$?
-        [ "$rc" -eq 130 ] && { FORM_RESULT=2; return; }
-        [ "$rc" -ne 0 ] && { FORM_RESULT=1; return; }
+        value="$INPUT_RESULT"
+        case $rc in 130) FORM_RESULT=2; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
         if [ -z "$value" ]; then
-            note "A username is required."
+            ERROR="A username is required."
             continue
         fi
         if [[ "$value" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
             username="$value"
             break
         fi
-        note "Use lowercase letters, numbers, underscores or dashes."
+        ERROR="Use lowercase letters, numbers, underscores or dashes."
+        username="$value"
     done
 
-    full_name=$(input "Full name> " "Optional" "$full_name")
+    input "Full name" "Optional" "$full_name"
     rc=$?
-    [ "$rc" -eq 130 ] && { FORM_RESULT=2; return; }
-    [ "$rc" -ne 0 ] && { FORM_RESULT=1; return; }
+    value="$INPUT_RESULT"
+    case $rc in 130) FORM_RESULT=2; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+    full_name="$value"
 
     while true; do
-        hostname_input=$(input "Hostname> " "cyan1de" "$hostname_input")
+        input "Hostname" "cyan1de" "$hostname_input"
         rc=$?
-        [ "$rc" -eq 130 ] && { FORM_RESULT=2; return; }
-        [ "$rc" -ne 0 ] && { FORM_RESULT=1; return; }
-        hostname=${hostname_input:-cyan1de}
+        value="$INPUT_RESULT"
+        case $rc in 130) FORM_RESULT=2; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        hostname_input="$value"
+        hostname=${value:-cyan1de}
         if [[ "$hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
             break
         fi
-        note "Hostname must start with a letter or number and contain only letters, numbers, dots and dashes."
+        ERROR="Hostname must start with a letter or number, and use only letters, numbers, dots and dashes."
     done
 
     while true; do
-        password=$(password_input "Password> ")
+        local password password_confirm
+        password_input "Password"
         rc=$?
-        [ "$rc" -eq 130 ] && { FORM_RESULT=2; return; }
-        [ "$rc" -ne 0 ] && { FORM_RESULT=1; return; }
-        password_confirm=$(password_input "Confirm> ")
-        rc=$?
-        [ "$rc" -eq 130 ] && { FORM_RESULT=2; return; }
-        [ "$rc" -ne 0 ] && { FORM_RESULT=1; return; }
-        if [ ${#password} -ge 6 ] && [ "$password" = "$password_confirm" ]; then
-            password_hash=$(printf '%s' "$password" | openssl passwd -6 -stdin) ||
-                fail "Could not hash the password."
-            [ -n "$password_hash" ] || fail "Could not hash the password."
-            password=""
-            password_confirm=""
-            break
-        fi
+        password="$INPUT_RESULT"
+        case $rc in 130) FORM_RESULT=2; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
         if [ ${#password} -lt 6 ]; then
-            note "The password must have at least 6 characters."
-        else
-            note "The passwords do not match."
+            ERROR="Password must be at least 6 characters."
+            continue
         fi
+        password_input "Confirm password"
+        rc=$?
+        password_confirm="$INPUT_RESULT"
+        case $rc in 130) FORM_RESULT=2; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        if [ "$password" != "$password_confirm" ]; then
+            ERROR="Passwords do not match."
+            continue
+        fi
+        password_hash=$(printf '%s' "$password" | openssl passwd -6 -stdin) ||
+            fail "Could not hash the password."
+        [ -n "$password_hash" ] || fail "Could not hash the password."
+        break
     done
 
+    ERROR=""
     FORM_RESULT=0
 }
 
-review_table() {
-    {
-        printf 'Setting\tValue\n'
-        printf 'Language\t%s\n' "$language_label"
-        printf 'Timezone\t%s\n' "$timezone"
-        printf 'Keyboard\t%s\n' "$keyboard_label"
-        printf 'Disk\t%s\n' "$disk"
-        printf 'Username\t%s\n' "$username"
-        printf 'Full name\t%s\n' "${full_name:--}"
-        printf 'Hostname\t%s\n' "$hostname"
-        printf 'Desktop login\tAutomatic\n'
-    } | gum table -s $'\t' -p --border normal \
-        --border.foreground "$ACCENT" --header.foreground "$ACCENT" \
-        --cell.foreground 252 |
-        sed "s/^/$(printf '%*s' "$CONTENT_PAD" '')/"
-    echo
-}
-
 review_form() {
-    section 6 "Review" "Check the choices before writing to disk." plain
-    review_table
+    section 6 "Review" "Check the choices before writing to disk."
     keys back
-    local action rc
+    local action
     CHOOSE_SELECTED=""
-    action=$(choose "" "Install Cyan1de" "←  Back" "Cancel")
-    rc=$?
-    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-    if [ "$rc" -ne 0 ] || [ -z "$action" ]; then FORM_RESULT=1; return; fi
+    choose "" "Install Cyan1de" "←  Back" "Cancel"
+    case $? in
+        130) FORM_RESULT=2; return ;;
+        0) ;;
+        *) FORM_RESULT=1; return ;;
+    esac
+    action="$MENU_RESULT"
     case "$action" in
         "Install Cyan1de") FORM_RESULT=0 ;;
         "←  Back") FORM_RESULT=1 ;;
@@ -496,34 +730,17 @@ with open(path, "w", encoding="utf-8") as handle:
 PY
 }
 
-draw_progress() {
-    local pct=$1 label=$2
-    local width=$((UI_WIDTH - 25))
-    local maxbar=$((COLS - CONTENT_PAD - 28))
-    [ "$width" -gt "$maxbar" ] && width=$maxbar
-    [ "$width" -lt 12 ] && width=12
-    local labelmax=$((COLS - CONTENT_PAD - width - 10))
-    [ "$labelmax" -lt 8 ] && labelmax=8
-    local filled=$((pct * width / 100))
-    local empty=$((width - filled))
-    local bar="" i
-    for ((i = 0; i < filled; i++)); do bar+="█"; done
-    for ((i = 0; i < empty; i++)); do bar+="░"; done
-    [ ${#label} -gt "$labelmax" ] && label="${label:0:$((labelmax - 1))}…"
-    printf '\r\033[2K%*s\033[36m%s\033[90m%s\033[0m  %3d%%  %s' \
-        "$CONTENT_PAD" "" "$bar" "" "$pct" "$label"
-}
-
 draw_log_box() {
     local -a lines=()
     local height=6
     mapfile -t lines < <(grep -E '^(STEP|LOG|ERROR) ' "$LOG" 2>/dev/null |
         tail -n "$height" | tr -d '\r' | sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g')
-    local inner=$((UI_WIDTH - 2))
+    local w=$((CONTENT_W - 2))
+    [ "$w" -gt 66 ] && w=66
     local edge fill content n i text prefix
-    edge=$(bar "$inner")
-    fill=$(bar $((inner - 6)))
-    printf '%*s\033[36m┌─ Log %s┐\033[0m\n' "$PAD" "" "$fill"
+    edge=$(bar "$w")
+    fill=$(bar $((w - 6)))
+    printf '\033[%d;%dH%s┌─ Log %s┐%s' "$R_LOG" "$MAIN_X" "$C" "$fill" "$R" >&3
     for ((i = 0; i < height; i++)); do
         text="${lines[$i]:-}"
         prefix=""
@@ -535,37 +752,54 @@ draw_log_box() {
             esac
         fi
         content=" $prefix$text"
-        if [ ${#content} -gt "$inner" ]; then
-            content="${content:0:$((inner - 3))}..."
+        if [ ${#content} -gt "$w" ]; then
+            content="${content:0:$((w - 3))}..."
         fi
-        n=$((inner - ${#content}))
+        n=$((w - ${#content}))
         [ "$n" -lt 0 ] && n=0
-        printf '%*s\033[36m│\033[0m%s%*s\033[36m│\033[0m\n' "$PAD" "" "$content" "$n" ""
+        printf '\033[%d;%dH%s│%s%s%*s%s│%s' "$((R_LOG + i + 1))" "$MAIN_X" "$C" "$R" "$content" "$n" "" "$C" "$R" >&3
     done
-    printf '%*s\033[36m└%s┘\033[0m\n' "$PAD" "" "$edge"
+    printf '\033[%d;%dH%s└%s┘%s' "$((R_LOG + height + 1))" "$MAIN_X" "$C" "$edge" "$R" >&3
+}
+
+draw_progress() {
+    local pct=$1 label=$2
+    local width=$((CONTENT_W - 22))
+    [ "$width" -lt 16 ] && width=16
+    local labelmax=$((CONTENT_W - width - 8))
+    [ "$labelmax" -lt 8 ] && labelmax=8
+    local filled=$((pct * width / 100))
+    local empty=$((width - filled))
+    local bar="" i
+    for ((i = 0; i < filled; i++)); do bar+="█"; done
+    for ((i = 0; i < empty; i++)); do bar+="░"; done
+    [ ${#label} -gt "$labelmax" ] && label="${label:0:$((labelmax - 3))}..."
+    printf '\033[%d;%dH%s%s%s%s%s  %3d%%  %s%s' "$R_PROG" "$MAIN_X" "$C" "$bar" "$G" "" "$R" "$pct" "$label" "$R" >&3
 }
 
 render_install() {
     local pct=$1 label=$2
-    header
-    gum style --foreground "$ACCENT" --bold --margin "1 $PAD" "Installing Cyan1de Linux"
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "$language_label · $timezone · $keyboard_label"
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "Erasing $disk · user $username · host $hostname"
-    echo
+    EXPLORER=0
+    TOP_RIGHT="Installing"
+    CURRENT_NUMBER=6
+    CURRENT_TITLE="Installing Cyan1de Linux"
+    CURRENT_HINT="Writing the system to $disk."
+    NO_SUMMARY=1
+    ERROR=""
+    layout
+    clear_screen
+    draw_topbar
+    printf '\033[%d;%dH%s%s%s' "$R_TITLE" "$MAIN_X" "$B$C" "$CURRENT_TITLE" "$R" >&3
+    printf '\033[%d;%dH%s%s · %s · %s%s' "$R_HINT" "$MAIN_X" "$G" "$language_label" "$timezone" "$keyboard_label" "$R" >&3
+    R_LOG=$((R_HINT + 2))
     draw_log_box
-    echo
+    R_PROG=$((R_LOG + 9))
     draw_progress "$pct" "$label"
-    echo
 }
 
 install_system() {
     write_config || fail "Could not write the installer configuration."
-
-    printf '\033[?25l'
     : >"$LOG"
-
     if [ "$(id -u)" -eq 0 ]; then
         "$BACKEND" --disk "$disk" --config "$CONFIG" >"$LOG" 2>&1 &
     else
@@ -574,7 +808,6 @@ install_system() {
     local pid=$!
     local pct=0 label="Starting" value last="" last_second=""
     render_install "$pct" "$label"
-
     while kill -0 "$pid" 2>/dev/null; do
         value=$(grep '^PROGRESS ' "$LOG" 2>/dev/null | tail -n1 | awk '{print $2}')
         [ -n "$value" ] && pct="$value"
@@ -591,28 +824,31 @@ install_system() {
     done
     wait "$pid"
     local status=$?
-    printf '\033[?25h'
+    printf '\033[?25h' >&3
 
     if [ "$status" -ne 0 ] || grep -q '^ERROR ' "$LOG" 2>/dev/null; then
         render_install "$pct" "Failed"
-        gum style --foreground 1 --margin "0 $PAD" "Installation failed."
+        printf '\033[%d;%dH%sInstallation failed.%s' "$((R_PROG + 2))" "$MAIN_X" "$RED" "$R" >&3
         local error
         error=$(grep '^ERROR ' "$LOG" 2>/dev/null | tail -n1 | cut -d' ' -f2-)
-        [ -n "$error" ] && gum style --foreground 1 --margin "0 $PAD" "$error"
-        note "See $LOG for details."
+        [ -n "$error" ] && printf '\033[%d;%dH%s%s%s' "$((R_PROG + 3))" "$MAIN_X" "$RED" "$error" "$R" >&3
+        printf '\033[%d;%dH%sSee %s for details.%s' "$((R_PROG + 4))" "$MAIN_X" "$G" "$LOG" "$R" >&3
         read -r -p "Press Enter to close..." _ 2>/dev/null || true
         exit 1
     fi
 
-    clear
-    header
-    gum style --foreground 2 --bold --margin "1 $PAD" "Installation complete"
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "Cyan1de Linux is installed on $disk. Reboot to start it."
-    echo
+    EXPLORER=0
+    NO_SUMMARY=1
+    CURRENT_NUMBER=6
+    CURRENT_TITLE="Installation complete"
+    CURRENT_HINT="Cyan1de Linux is installed on $disk. Reboot to start it."
+    TOP_RIGHT="Complete"
+    ERROR=""
+    draw_page
     CHOOSE_SELECTED=""
     local action
-    action=$(choose "" "Reboot") || exit 0
+    choose "" "Reboot" || exit 0
+    action="$MENU_RESULT"
     [ "$action" = "Reboot" ] || exit 0
     if [ -d /run/archiso ] || [ -f /etc/cyan1de/live-installer ]; then
         if [ "$(id -u)" -eq 0 ]; then
@@ -621,7 +857,7 @@ install_system() {
             sudo -n systemctl reboot
         fi
     else
-        gum style --foreground 1 --margin "0 $PAD" "Preview mode: reboot skipped."
+        printf '\033[%d;%dH%sPreview mode: reboot skipped.%s' "$((R_LIST + 2))" "$MAIN_X" "$RED" "$R" >&3
         read -r -p "Press Enter to close..." _ 2>/dev/null || true
     fi
 }
@@ -637,7 +873,6 @@ main() {
             4) user_form ;;
             5) review_form ;;
         esac
-
         case "$FORM_RESULT" in
             0)
                 [ "$step" -eq 5 ] && break
@@ -655,5 +890,12 @@ main() {
     done
     install_system
 }
+
+mapfile -t TZ_ALL < <(timedatectl list-timezones 2>/dev/null)
+if [ ${#TZ_ALL[@]} -eq 0 ]; then
+    TZ_ALL=(UTC)
+fi
+DEFAULT_TZ=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+[ -n "$DEFAULT_TZ" ] || DEFAULT_TZ="UTC"
 
 main
