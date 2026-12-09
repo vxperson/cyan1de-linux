@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cyan1de Linux — a desktop that feels like glass</title>
+  <meta name="description" content="Cyan1de Linux is an Arch-based netinstall with a Hyprland + Quickshell desktop. Quickshell-rendered liquid glass, quiet solid surfaces, and a terminal installer that stays out of the way.">
+  <meta name="theme-color" content="#0a0c11">
+  <meta property="og:title" content="Cyan1de Linux — a desktop that feels like glass">
+  <meta property="og:description" content="Arch-based. Hyprland. Quickshell. A minimal netinstall with liquid glass panels and a solid, quiet UI when you want it.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/logo.png">
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="site-bg" aria-hidden="true">
+    <div class="bg-wall"></div>
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+    <div class="bg-noise"></div>
+  </div>
+
+  <!-- Inline icon sprite -->
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.5a14.5 14.5 0 0 1 19 0M5.5 12a10 10 0 0 1 13 0M8.5 15.5a5.4 5.4 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.7a7.5 7.5 0 0 1 0 10.6"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2"/><path d="M21.5 10.5v3"/><path d="M5 10.2h8.5v3.6H5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="m8 7 8 10-4 4V3l4 4-8 10"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7.2 5.8a8 8 0 1 0 9.6 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.2"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9S9.6 5.5 12 3z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2.5H4.5z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5.5c0 4.7-3.2 8-8 9.5-4.8-1.5-8-4.8-8-9.5V6z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></symbol>
+    <symbol id="i-hard-drive" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 13h18"/><circle cx="7" cy="16" r=".8" fill="currentColor" stroke="none"/><circle cx="10" cy="16" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 9.5h.1M9.5 9.5h.1M12.5 9.5h.1M15.5 9.5h.1M18.5 9.5h.1M6.5 12.5h.1M9.5 12.5h.1M12.5 12.5h.1M15.5 12.5h.1M18.5 12.5h.1M7 15.5h10"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 17.5v1A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-1"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 4.5 4.5 10.5-11"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2h7L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="14" r="3.2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5V17M12 7.2v.1"/></symbol>
+  </svg>
+
+  <header class="nav-shell">
+    <nav class="site-nav glass" aria-label="Primary">
+      <a class="brand" href="#top" aria-label="Cyan1de Linux home">
+        <img class="brand-mark" src="assets/logo.png" alt="" width="30" height="30">
+        <span class="brand-word">cyan1de</span>
+        <span class="brand-version">v1.0</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#desktop">Desktop</a>
+        <a href="#glass">Glass</a>
+        <a href="#install">Install</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#download">Download</a>
+      </div>
+
+      <div class="nav-tools">
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+
+        <button class="glass-switch" type="button" data-glass-toggle role="switch" aria-checked="true" aria-label="Toggle liquid glass">
+          <span class="switch-label">Liquid glass</span>
+          <span class="switch-track"><span class="switch-knob"></span></span>
+        </button>
+
+        <a class="btn btn-accent btn-small nav-download" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          Download
+        </a>
+
+        <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="icon menu-open" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon menu-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </nav>
+
+    <div class="mobile-menu glass" id="mobile-menu">
+      <a href="#desktop">Desktop</a>
+      <a href="#glass">Glass</a>
+      <a href="#install">Install</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#download">Download</a>
+      <button class="glass-switch mobile-glass" type="button" data-glass-toggle role="switch" aria-checked="true">
+        <span class="switch-label">Liquid glass</span>
+        <span class="switch-track"><span class="switch-knob"></span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= HERO ================= -->
+    <section class="hero" id="top">
+      <div class="hero-copy reveal">
+        <p class="eyebrow"><span class="pulse-dot"></span> v1.0 &middot; Arch-based &middot; Wayland</p>
+        <h1>A desktop that <span class="grad">feels like glass.</span></h1>
+        <p class="lede">Cyan1de is a calm, tiled Hyprland desktop built on a clean Arch base. Quickshell draws the liquid-glass bar and popups with real backdrop blur and refracted edges &mdash; or turn it off and get the same layout in quiet, solid surfaces.</p>
+        <div class="hero-actions">
+          <a class="btn btn-accent" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+            Download v1.0
+          </a>
+          <a class="btn btn-glass" href="#desktop">
+            Explore the desktop
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+        <ul class="hero-meta" aria-label="Release facts">
+          <li>1.1 GB ISO</li>
+          <li>UEFI / systemd-boot</li>
+          <li>netinstall</li>
+          <li>offline desktop config fallback</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual reveal">
+        <div class="desktop-shell glass">
+          <div class="desktop" role="img" aria-label="A mocked Cyan1de desktop with the eclipse wallpaper, a glass top bar, the launcher open, a terminal and a file manager.">
+            <div class="mock-bar glass">
+              <div class="mb-left">
+                <img class="mb-logo" src="assets/logo.png" alt="" width="16" height="16">
+                <span class="mb-word">cyan1de</span>
+              </div>
+              <div class="workspaces" aria-hidden="true">
+                <span class="ws active">1</span><span class="ws">2</span><span class="ws">3</span><span class="ws">4</span><span class="ws">5</span>
+              </div>
+              <div class="mb-clock">Wed 09 Dec <span>18:48</span></div>
+              <div class="mb-right" aria-hidden="true">
+                <svg class="icon"><use href="#i-bluetooth"/></svg>
+                <svg class="icon"><use href="#i-wifi"/></svg>
+                <svg class="icon"><use href="#i-volume"/></svg>
+                <svg class="icon"><use href="#i-battery"/></svg>
+                <span class="mb-percent">84%</span>
+                <svg class="icon"><use href="#i-power"/></svg>
+              </div>
+            </div>
+
+            <div class="win win-term">
+              <div class="win-bar">
+                <span class="win-dots"><i></i><i></i><i></i></span>
+                <span class="win-title">fish &mdash; fastfetch</span>
+                <span class="win-grip">&#8942;</span>
+              </div>
+              <div class="win-body">
+                <div class="fastfetch">
+                  <img class="ff-logo" src="assets/logo.png" alt="" width="52" height="52">
+                  <div class="ff-lines">
+                    <div><span class="ff-user">cyan1de</span><span class="ff-at">@</span><span class="ff-host">eclipse</span></div>
+                    <div class="ff-rule">-------------------</div>
+                    <div><span class="ff-key">OS</span><span class="ff-val">Cyan1de Linux x86_64</span></div>
+                    <div><span class="ff-key">Kernel</span><span class="ff-val">6.18.2-arch1</span></div>
+                    <div><span class="ff-key">WM</span><span class="ff-val">Hyprland (Wayland)</span></div>
+                    <div><span class="ff-key">Shell</span><span class="ff-val">fish 4.0</span></div>
+                    <div><span class="ff-key">Terminal</span><span class="ff-val">Alacritty</span></div>
+                    <div><span class="ff-key">Theme</span><span class="ff-val">cyan1de &middot; eclipse</span></div>
+                  </div>
+                </div>
+                <div class="term-prompt"><span class="prompt-user">~</span> <span class="prompt-sign">$</span> <span>fastfetch</span><span class="caret"></span></div>
+              </div>
+            </div>
+
+            <div class="mock-launcher glass">
+              <div class="launcher-search">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <span>Search apps, files and the web</span>
+                <kbd>ctrl</kbd><kbd>space</kbd>
+              </div>
+              <div class="launcher-body">
+                <p class="launcher-label">Applications</p>
+                <div class="launcher-row"><span class="app-icon app-settings"><svg class="icon"><use href="#i-sliders"/></svg></span><span class="app-name">Settings</span><span class="app-hint">system</span></div>
+                <div class="launcher-row"><span class="app-icon app-files"><svg class="icon"><use href="#i-folder"/></svg></span><span class="app-name">Files</span><span class="app-hint">home</span></div>
+                <div class="launcher-row"><span class="app-icon app-web"><svg class="icon"><use href="#i-globe"/></svg></span><span class="app-name">Firefox</span><span class="app-hint">web</span></div>
+                <div class="launcher-row"><span class="app-icon app-term"><svg class="icon"><use href="#i-terminal"/></svg></span><span class="app-name">Alacritty</span><span class="app-hint">terminal</span></div>
+                <p class="launcher-label launcher-label-2">Quick actions</p>
+                <div class="quick-actions">
+                  <span>Lock</span><span>Sleep</span><span>Reboot</span><span>Power off</span>
+                </div>
+              </div>
+              <div class="launcher-foot">Settings &middot; Appearance</div>
+            </div>
+
+            <div class="win win-files">
+              <div class="win-bar">
+                <span class="win-dots"><i></i><i></i><i></i></span>
+                <span class="win-title">Files &mdash; Home</span>
+                <span class="win-grip">&#8942;</span>
+              </div>
+              <div class="win-body files-body">
+                <div class="files-side">
+                  <span class="fs-item active">Home</span>
+                  <span class="fs-item">Desktop</span>
+                  <span class="fs-item">Documents</span>
+                  <span class="fs-item">Pictures</span>
+                  <span class="fs-item">Videos</span>
+                </div>
+                <div class="files-main">
+                  <div class="files-crumb">Home</div>
+                  <div class="folder-grid">
+                    <div class="folder"><svg class="icon"><use href="#i-folder"/></svg><span>Pictures</span></div>
+                    <div class="folder"><svg class="icon"><use href="#i-folder"/></svg><span>Documents</span></div>
+                    <div class="folder"><svg class="icon"><use href="#i-folder"/></svg><span>Downloads</span></div>
+                    <div class="folder"><svg class="icon"><use href="#i-folder"/></svg><span>Projects</span></div>
+                    <div class="folder folder-wall"><span class="wall-thumb"></span><span>eclipse.jpg</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="hero-caption">
+          <span class="caption-dot"></span>
+          Liquid glass &middot; bar, launcher and popups drawn by Quickshell
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MARQUEE ================= -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>Arch Linux</span><i></i><span>Hyprland</span><i></i><span>Quickshell</span><i></i><span>Wayland</span><i></i><span>PipeWire</span><i></i><span>systemd-boot</span><i></i><span>LUKS</span><i></i><span>Btrfs</span><i></i><span>Arch Linux</span><i></i><span>Hyprland</span><i></i><span>Quickshell</span><i></i><span>Wayland</span><i></i><span>PipeWire</span><i></i><span>systemd-boot</span><i></i><span>LUKS</span><i></i><span>Btrfs</span>
+      </div>
+    </div>
+
+    <!-- ================= GLASS / NO GLASS ================= -->
+    <section class="section" id="glass">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="pulse-dot"></span> Design language</p>
+        <h2>Glass, or no glass.<br><span class="muted">Same desktop.</span></h2>
+        <p class="lede">The distro ships with two ways to live. Liquid glass is drawn by Quickshell itself &mdash; real backdrop blur, a tinted pane and a refracted edge, not Hyprland window blur. Turn it off and every panel becomes an opaque, quiet surface with the same palette and geometry.</p>
+      </div>
+
+      <div class="mode-grid">
+        <article class="mode-card glass reveal">
+          <div class="mode-top">
+            <span class="tag tag-on">GLASS ON</span>
+            <h3>Liquid glass</h3>
+          </div>
+          <div class="mode-visual glass-visual">
+            <div class="mini-bar glass force-glass"><span class="mini-brand">cyan1de</span><span class="mini-ws">1 2 3</span><span class="mini-clock">18:48</span></div>
+            <div class="mode-panel glass force-glass">
+              <span class="mode-panel-title">Appearance</span>
+              <span class="mode-line"></span>
+              <span class="mode-line short"></span>
+              <span class="mode-swatch-row"><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <p class="mode-text">Frosted panes, cyan edge light and a soft tint. The wallpaper and the windows behind stay visible, just enough.</p>
+          <ul class="ticks">
+            <li>Real backdrop blur &amp; edge refraction</li>
+            <li>Bar, launcher, calendar, notifications, OSD</li>
+            <li>Adjustable strength, blur and tint</li>
+          </ul>
+        </article>
+
+        <article class="mode-card solid-card reveal">
+          <div class="mode-top">
+            <span class="tag tag-off">GLASS OFF</span>
+            <h3>Regular UI</h3>
+          </div>
+          <div class="mode-visual solid-visual">
+            <div class="mini-bar solid-surface"><span class="mini-brand">cyan1de</span><span class="mini-ws">1 2 3</span><span class="mini-clock">18:48</span></div>
+            <div class="mode-panel solid-surface">
+              <span class="mode-panel-title">Appearance</span>
+              <span class="mode-line"></span>
+              <span class="mode-line short"></span>
+              <span class="mode-swatch-row"><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <p class="mode-text">No blur, no transparency. Opaque surfaces, thin borders and the exact same layout &mdash; for focus, contrast or slower hardware.</p>
+          <ul class="ticks">
+            <li>Opaque <span class="mono">#11141b</span> surfaces</li>
+            <li>Same radii, spacing and accent</li>
+            <li>One switch in Settings &rarr; Effects</li>
+          </ul>
+        </article>
+      </div>
+
+      <p class="mode-note reveal">Try it on this page: the <strong>Liquid glass</strong> switch in the top bar toggles the whole site between the two modes.</p>
+    </section>
+
+    <!-- ================= FEATURES ================= -->
+    <section class="section" id="desktop">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="pulse-dot"></span> The desktop</p>
+        <h2>Built like a desktop,<br><span class="muted">not a demo.</span></h2>
+        <p class="lede">Every surface is part of the same config: the same palette, the same 12&thinsp;px panel radius, the same motion. The bar can be unified, wrapped, pill-based or vertical; the launcher, calendar and settings all follow it.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-layers"/></svg></span>
+          <h3>Tiling that breathes</h3>
+          <p>Hyprland with 5&thinsp;px gaps, 5&thinsp;px window rounding and a cyan-to-teal gradient border. Tiles feel placed, not packed.</p>
+          <span class="feature-meta">gaps 5 &middot; rounding 5 &middot; gradient 45&deg;</span>
+        </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-grid"/></svg></span>
+          <h3>A bar that gets out of the way</h3>
+          <p>Unified wrap by default, with workspaces, clock, tray and status. Move it to any edge, switch to pills or an island layout, or hide elements you never use.</p>
+          <span class="feature-meta">top / bottom / left / right</span>
+        </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-search"/></svg></span>
+          <h3>A launcher that does a little more</h3>
+          <p>Apps, files, web search, calculator and clipboard history. Open it from the bar or with a keybind; the glass panel follows the theme.</p>
+          <span class="feature-meta">apps &middot; files &middot; web &middot; calc</span>
+        </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-sliders"/></svg></span>
+          <h3>Settings for the whole desktop</h3>
+          <p>Appearance, bar, effects, monitors, autostart, language and the distro bootloader page. Every change writes the same config the desktop reads.</p>
+          <span class="feature-meta">appearance &middot; effects &middot; bar &middot; boot</span>
+        </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-bell"/></svg></span>
+          <h3>Notifications that stay quiet</h3>
+          <p>Calendar, media and notifications share one popup. Volume and brightness use the same OSD language; nothing shouts.</p>
+          <span class="feature-meta">calendar &middot; media &middot; OSD</span>
+        </article>
+
+        <article class="feature glass reveal">
+          <span class="feature-icon"><svg class="icon"><use href="#i-lock"/></svg></span>
+          <h3>Lock, idle and a real boot entry</h3>
+          <p>The installed system gets the full lock screen, idle dimming and locking, plus a distro Settings page for the systemd-boot timeout and editor.</p>
+          <span class="feature-meta">lock &middot; idle &middot; systemd-boot</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= GALLERY ================= -->
+    <section class="section gallery" id="gallery">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="pulse-dot"></span> A closer look</p>
+        <h2>Real screenshots,<br><span class="muted">not renders.</span></h2>
+        <p class="lede">These are placeholders for the distro screenshots. Take them on the installed desktop (or the TUI for the installer), save them as PNG, and drop them into <code>website/assets/shots/</code> with the filenames below. The placeholders swap automatically.</p>
+      </div>
+
+      <div class="capture-note glass reveal">
+        <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+        <div>
+          <strong>Capture notes</strong>
+          <p>Dark theme and the eclipse wallpaper unless a caption says otherwise. Liquid glass on for the glass shots, off for the solid one. Hide the cursor and personal notifications, use a clean 16:9 frame, and keep the top bar visible.</p>
+        </div>
+      </div>
+
+      <div class="shot-grid">
+        <figure class="shot shot-wide glass reveal" id="shot-desktop">
+          <div class="shot-media">
+            <img src="assets/shots/desktop.png" alt="Full Cyan1de desktop with the eclipse wallpaper, top bar and two tiled windows." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/desktop.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 01 &middot; The desktop</span>
+            <p>Full desktop on the eclipse wallpaper. Show the unified top bar, Alacritty with fastfetch on one side and Nautilus on the other, with the 5&thinsp;px gaps and gradient borders visible. Dark theme, liquid glass on, no personal notifications.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/desktop.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-launcher">
+          <div class="shot-media">
+            <img src="assets/shots/launcher.png" alt="The Cyan1de application launcher open over the desktop." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/launcher.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 02 &middot; Launcher</span>
+            <p>Open the launcher from the top bar and type something small, like <code>settings</code>. Show the glass panel, the search field and a few app results. Keep the bar visible behind it.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/launcher.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-appearance">
+          <div class="shot-media">
+            <img src="assets/shots/settings-appearance.png" alt="Cyan1de Settings on the Appearance page." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/settings-appearance.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 03 &middot; Settings &mdash; Appearance</span>
+            <p>Settings &rarr; Appearance. Show the theme, accent, wallpaper and bar controls, with the glass panel over the wallpaper. Dark theme, liquid glass on.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/settings-appearance.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-effects">
+          <div class="shot-media">
+            <img src="assets/shots/settings-effects.png" alt="Cyan1de Settings on the Effects page with liquid glass controls." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/settings-effects.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 04 &middot; Settings &mdash; Effects</span>
+            <p>Settings &rarr; Effects. Show the <strong>QUICKSHELL GLASS</strong> block with the Liquid glass toggle, strength, blur and tint sliders. This is the page that explains the glass.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/settings-effects.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-notifications">
+          <div class="shot-media">
+            <img src="assets/shots/notifications.png" alt="Cyan1de calendar and notification popup with the volume OSD." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/notifications.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 05 &middot; Calendar &amp; OSD</span>
+            <p>Open the calendar/notification popup over a window, with one notification visible. Press volume up or brightness up so the OSD is on screen too. Glass on.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/notifications.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-tiling">
+          <div class="shot-media">
+            <img src="assets/shots/tiling.png" alt="Four tiled Hyprland windows with gradient borders and gaps." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/tiling.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 06 &middot; Tiling</span>
+            <p>Four tiled windows &mdash; terminal, files, browser, editor &mdash; so the cyan-to-teal borders, 5&thinsp;px rounding and 5&thinsp;px gaps are obvious. Dark theme.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/tiling.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal" id="shot-lockscreen">
+          <div class="shot-media">
+            <img src="assets/shots/lockscreen.png" alt="The Cyan1de lock screen over the eclipse wallpaper." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/lockscreen.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 07 &middot; Lock screen</span>
+            <p>Lock the session. Show the blur, the clock and the user avatar over the eclipse wallpaper. No notifications; the desktop blurred behind.</p>
+            <span class="shot-tags">16:9 &middot; dark</span>
+            <code class="shot-file">assets/shots/lockscreen.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot solid-shot reveal" id="shot-solid">
+          <div class="shot-media">
+            <img src="assets/shots/solid-ui.png" alt="Cyan1de Settings with liquid glass disabled." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/solid-ui.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 08 &middot; Regular UI</span>
+            <p>The same Settings &rarr; Appearance page with <strong>Liquid glass off</strong>. Show the opaque surfaces, thin borders and the same accent. This is the no-glass state.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass off</span>
+            <code class="shot-file">assets/shots/solid-ui.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal fit-contain" id="shot-installer-network">
+          <div class="shot-media">
+            <img src="assets/shots/installer-network.png" alt="The Cyan1de TUI installer on the Network step." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/installer-network.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 09 &middot; Installer &mdash; Network</span>
+            <p>Boot the ISO and stop at the Network step with Wi-Fi connected. Show the boxed TUI, the 2&times;3 choices table and the language/keyboard/timezone/disk/user summary. A clean 100&times;30 terminal is perfect.</p>
+            <span class="shot-tags">TUI &middot; 100&times;30 &middot; connected</span>
+            <code class="shot-file">assets/shots/installer-network.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal fit-contain" id="shot-installer-disk">
+          <div class="shot-media">
+            <img src="assets/shots/installer-disk.png" alt="The Cyan1de TUI installer disk layout menu." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/installer-disk.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 10 &middot; Installer &mdash; Disk</span>
+            <p>At the Disk step after selecting a disk, before choosing a layout. Show <strong>Automatic (best effort)</strong> and <strong>Custom layout (cfdisk)</strong>. Keep the summary row with the disk and filesystem visible.</p>
+            <span class="shot-tags">TUI &middot; 100&times;30</span>
+            <code class="shot-file">assets/shots/installer-disk.png</code>
+          </figcaption>
+        </figure>
+
+        <figure class="shot glass reveal fit-contain" id="shot-fastfetch">
+          <div class="shot-media">
+            <img src="assets/shots/fastfetch.png" alt="Alacritty running fastfetch with the Cyan1de logo." loading="lazy" onerror="this.remove()">
+            <div class="shot-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span>Screenshot placeholder</span>
+              <code>assets/shots/fastfetch.png</code>
+            </div>
+          </div>
+          <figcaption>
+            <span class="shot-kicker">Shot 11 &middot; Fastfetch</span>
+            <p>Open Alacritty and run <code>fastfetch</code>. Show the compact Cyan1de logo and the <strong>OS: Cyan1de Linux</strong> line. Glass on, dark theme.</p>
+            <span class="shot-tags">16:9 &middot; dark &middot; glass on</span>
+            <code class="shot-file">assets/shots/fastfetch.png</code>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ================= INSTALL ================= -->
+    <section class="section install" id="install">
+      <div class="install-grid">
+        <div class="install-copy reveal">
+          <p class="eyebrow"><span class="pulse-dot"></span> Netinstall</p>
+          <h2>One ISO.<br><span class="muted">A clean Arch underneath.</span></h2>
+          <p class="lede">Cyan1de v1.0 is a minimal text installer. It connects, partitions, downloads Arch from the mirrors and installs the desktop on top. The live session has no desktop; the installed system does.</p>
+          <ol class="steps">
+            <li>
+              <span class="step-num">01</span>
+              <div><h3>Connect</h3><p>Ethernet is automatic; Wi-Fi is scanned and joined in the TUI. Continue appears only when the link is up.</p></div>
+            </li>
+            <li>
+              <span class="step-num">02</span>
+              <div><h3>Partition</h3><p>Best-effort automatic GPT + ESP + ext4 root, or a custom layout in <code>cfdisk</code> with ext4/btrfs/xfs, swap, LUKS root encryption and a separate <code>/home</code>.</p></div>
+            </li>
+            <li>
+              <span class="step-num">03</span>
+              <div><h3>Install</h3><p><code>pacstrap</code> pulls the base and desktop packages, then the installer fetches the Cyan1de config and applies the distro overrides.</p></div>
+            </li>
+            <li>
+              <span class="step-num">04</span>
+              <div><h3>Reboot</h3><p>systemd-boot, tty1 autologin and Hyprland. The first boot lands in the desktop; the installer is gone.</p></div>
+            </li>
+          </ol>
+          <div class="install-actions">
+            <a class="btn btn-accent" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Download the ISO
+            </a>
+            <a class="btn btn-glass" href="https://github.com/vxperson/cyan1de-linux/releases/tag/v1.0">
+              Release notes
+              <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+            </a>
+          </div>
+          <p class="install-fine">UEFI only &middot; systemd-boot &middot; internet required &middot; the installer erases the selected disk.</p>
+        </div>
+
+        <div class="tui-wrap reveal">
+          <div class="tui-window glass">
+            <div class="tui-chrome">
+              <span class="tui-dots"><i></i><i></i><i></i></span>
+              <span>cyan1de-installer &mdash; tty1</span>
+              <span class="tui-chrome-tag">alacritty</span>
+            </div>
+            <pre class="tui-pre"><span class="t-accent">┌─ Cyan1de Linux ─────────────────────────────────────────────┐</span>
+<span class="t-accent">│</span>  <span class="t-muted">2/7  Network</span>                                      <span class="t-muted">18:48</span>  <span class="t-accent">│</span>
+<span class="t-accent">│──────────────────────────────────────────────────────────────│</span>
+<span class="t-accent">│</span> <span class="t-ok">*</span> Language   English (United States) <span class="t-accent">│</span> Keyboard  English (US) <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-ok">*</span> Network    wlan0                  <span class="t-accent">│</span> Internet  yes          <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-muted">·</span> Timezone   Europe/Berlin          <span class="t-accent">│</span> Disk      /dev/nvme0n1  <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-muted">·</span> Keyboard   English (US)          <span class="t-accent">│</span> User      -            <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-muted">·</span> Disk       /dev/nvme0n1          <span class="t-accent">│</span> Host      cyan1de      <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-muted">·</span> Account    -                                         <span class="t-accent">│</span>
+<span class="t-accent">│</span> <span class="t-muted">·</span> Review     -                                         <span class="t-accent">│</span>
+<span class="t-accent">│</span>                                                              <span class="t-accent">│</span>
+<span class="t-accent">│</span>   <span class="t-ok">&gt;</span> <span class="t-selected">Continue</span>                                                <span class="t-accent">│</span>
+<span class="t-accent">│</span>     Wi-Fi                                                   <span class="t-accent">│</span>
+<span class="t-accent">│</span>                                                              <span class="t-accent">│</span>
+<span class="t-accent">│</span>  ↑↓ move   Enter select   Esc back   Tab Switch menus        <span class="t-accent">│</span>
+<span class="t-accent">└──────────────────────────────────────────────────────────────┘</span></pre>
+          </div>
+          <div class="tui-note">
+            <span class="caption-dot"></span>
+            The real installer is a text UI: seven steps, a live summary, and a command log during install.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DOWNLOAD ================= -->
+    <section class="section download" id="download">
+      <div class="download-card glass reveal">
+        <div class="download-aura" aria-hidden="true"></div>
+        <div class="download-grid">
+          <div class="download-mark">
+            <img src="assets/logo.png" alt="Cyan1de Linux logo" width="112" height="112">
+          </div>
+          <div class="download-copy">
+            <p class="eyebrow"><span class="pulse-dot"></span> Release</p>
+            <h2>Cyan1de Linux <span class="grad">v1.0</span></h2>
+            <p class="lede">The first release. A 1.1&thinsp;GB netinstall ISO for UEFI systems, with the terminal installer, cfdisk custom layouts, LUKS, and the full Hyprland + Quickshell desktop on the other side.</p>
+            <div class="download-actions">
+              <a class="btn btn-accent btn-large" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                Download ISO
+                <span class="btn-sub">1.1 GB</span>
+              </a>
+              <a class="btn btn-glass" href="https://github.com/vxperson/cyan1de-linux/releases/tag/v1.0">
+                GitHub release
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+              </a>
+            </div>
+            <div class="sha-row">
+              <span class="sha-label">SHA-256</span>
+              <code class="sha-value" id="sha-value">9d0ddd98d3567d8eea64276972eebab076760a42023f34cefb0c275d6d93621c</code>
+              <button class="copy-btn" type="button" data-copy="9d0ddd98d3567d8eea64276972eebab076760a42023f34cefb0c275d6d93621c" aria-label="Copy SHA-256">
+                <svg class="icon copy-icon" aria-hidden="true"><use href="#i-copy"/></svg>
+                <svg class="icon check-icon" aria-hidden="true"><use href="#i-check"/></svg>
+              </button>
+            </div>
+            <p class="download-fine"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg> No live desktop. The ISO boots to the installer; internet is required for the install.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-top">
+        <a class="footer-brand" href="#top">
+          <img src="assets/logo.png" alt="" width="26" height="26">
+          <span>cyan1de</span>
+          <span class="footer-version">v1.0</span>
+        </a>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://github.com/vxperson/cyan1de-linux" target="_blank" rel="noreferrer">GitHub <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="https://github.com/vxperson/cyan1de" target="_blank" rel="noreferrer">Config <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="https://github.com/vxperson/cyan1de-linux/issues" target="_blank" rel="noreferrer">Issues <svg class="icon"><use href="#i-external"/></svg></a>
+          <a href="https://github.com/vxperson/cyan1de-linux/releases/tag/v1.0" target="_blank" rel="noreferrer">Release <svg class="icon"><use href="#i-external"/></svg></a>
+        </nav>
+      </div>
+      <p class="footer-note">Arch-based. Hyprland. Quickshell. Built for people who like their glass with a little refraction.</p>
+      <div class="footer-bottom">
+        <span>&copy; <span id="year">2026</span> Cyan1de Linux &middot; v1.0</span>
+        <span>Not affiliated with Arch Linux.</span>
+        <span class="footer-mono">JetBrains Mono &middot; liquid glass &middot; wayland</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
