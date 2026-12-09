@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Live desktop user. useradd -m copies /etc/skel, which the build stage filled
-# with the Cyan1de configuration.
-useradd -m -G wheel,video,render,input,audio,storage,power -s /bin/bash live
+# Live installer user. useradd -m copies /etc/skel (TUI profile + wallpaper).
+useradd -m -G wheel -s /bin/bash live
 passwd -d live
-install -d -o live -g live /home/live/{Desktop,Documents,Downloads,Music,Pictures,Videos}
 chown -R live:live /home/live
 
 # Branding after pacstrap so the filesystem package cannot overwrite it.
@@ -39,7 +37,6 @@ chmod 0440 /etc/sudoers.d/10-live
 systemctl disable systemd-networkd.service systemd-networkd.socket systemd-resolved.service 2>/dev/null || true
 printf '# Managed by NetworkManager\n' > /etc/resolv.conf
 systemctl enable NetworkManager.service
-systemctl enable bluetooth.service
 
 # No display manager: getty@tty1 autologins and .bash_profile starts the installer.
 systemctl set-default multi-user.target

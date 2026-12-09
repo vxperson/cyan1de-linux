@@ -1,4 +1,6 @@
-# Base system
+# Minimal live installer environment. The target desktop is installed by pacstrap.
+
+# Base system and ISO boot
 base
 linux
 linux-firmware
@@ -7,35 +9,24 @@ intel-ucode
 amd-ucode
 mkinitcpio
 mkinitcpio-archiso
-squashfs-tools
 mkinitcpio-nfs-utils
+squashfs-tools
 nbd
 pv
 syslinux
 archlinux-keyring
 pacman-mirrorlist
-sudo
-nano
-vim
-less
-zsh
 systemd-sysvcompat
 util-linux
+kbd
+ncurses
+gawk
+grep
+sed
+less
+nano
+sudo
 iproute2
-nftables
-iptables
-e2fsprogs
-dosfstools
-parted
-pciutils
-arch-install-scripts
-rsync
-gptfdisk
-cryptsetup
-lvm2
-btrfs-progs
-xfsprogs
-ntfsprogs
 
 # Networking
 networkmanager
@@ -43,83 +34,17 @@ wpa_supplicant
 iw
 wireless-regdb
 
-# Bluetooth and audio
-bluez
-bluez-utils
-pipewire
-pipewire-pulse
-pipewire-alsa
-pipewire-jack
-wireplumber
-alsa-utils
-sof-firmware
-pavucontrol
-
-# Graphics
-mesa
-vulkan-intel
-vulkan-radeon
-libva-intel-driver
-xorg-xwayland
-
-# Desktop
-hyprland
-quickshell
-qt6-wayland
-qt6ct
-xdg-desktop-portal
-xdg-desktop-portal-gtk
-xdg-desktop-portal-hyprland
-xdg-utils
-xdg-user-dirs
-xdg-user-dirs-gtk
-polkit
-hyprpolkitagent
-upower
-power-profiles-daemon
-
-# System information
-fastfetch
-
-# Installer
+# Installer tools
+parted
+dosfstools
+e2fsprogs
+cryptsetup
+btrfs-progs
+xfsprogs
+arch-install-scripts
+rsync
 curl
 openssl
-
-# Theme, fonts and icons
-adw-gtk-theme
-adwaita-icon-theme
-adwaita-cursors
-default-cursors
-hicolor-icon-theme
-ttf-jetbrains-mono-nerd
-noto-fonts
-noto-fonts-cjk
-noto-fonts-emoji
-
-# Desktop helpers
-brightnessctl
-playerctl
-wl-clipboard
-cliphist
-grim
-slurp
-wf-recorder
-hyprpicker
-hyprsunset
-hypridle
-libnotify
 python
-gnome-keyring
-qt6-imageformats
-
-# Default applications
-alacritty
-nautilus
-gvfs
-gvfs-mtp
-udisks2
-firefox
-gnome-text-editor
-loupe
-papers
-ffmpeg
+tar
+gzip

@@ -2,5 +2,5 @@
   Cyan1de Linux — live installer
 
   The terminal installer starts automatically on tty1.
-  If you exit it, run "start-hyprland" for a live desktop.
+  If you exit it, a shell remains.
 

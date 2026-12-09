@@ -1,13 +1,15 @@
 # Cyan1de Linux
 
-An Arch-based live desktop built from the [cyan1de](https://github.com/vxperson/cyan1de)
-configuration. The desktop configuration is a git submodule at `desktop/`, so the
-ISO can be pinned to a known-good config commit.
+An Arch-based installer ISO built from the [cyan1de](https://github.com/vxperson/cyan1de)
+configuration. The full Hyprland + Quickshell desktop is installed onto the
+target; the live ISO is a minimal text installer. The desktop configuration is
+a git submodule at `desktop/`, so the ISO can be pinned to a known-good config
+commit.
 
 The live ISO boots straight into a custom terminal (TUI) installer on tty1.
-The installer and its desktop launcher are live-only; they are removed from
-the installed system. Installation is a netinstall: the target is built from
-the Arch mirrors, then the Cyan1de desktop configuration is fetched.
+The installer is live-only; it is removed from the installed system.
+Installation is a netinstall: the target is built from the Arch mirrors, then
+the Cyan1de desktop configuration is fetched.
 
 ## Build
 
@@ -20,11 +22,14 @@ cd cyan1de-linux
 ```
 
 The ISO is written to `out/cyan1de-linux-<version>-x86_64.iso` with a sha256
-next to it in the build output. The live image is self-contained (including
-the live desktop), but installation downloads the target packages from the
-Arch mirrors and the desktop configuration from GitHub, so it needs internet.
+next to it in the build output. The live image is only a minimal installer
+environment; installation downloads the target packages from the Arch mirrors
+and the desktop configuration from GitHub, so it needs internet.
 
-## What is included
+## Installed system
+
+The live ISO is only a text installer; the following is installed on the
+target:
 
 - Hyprland + Quickshell (topbar, launcher, emoji, notifications, OSD, settings,
   welcome, wallpaper, glass effects)
@@ -33,8 +38,13 @@ Arch mirrors and the desktop configuration from GitHub, so it needs internet.
   Papers
 - The cyan1de default theme, unified + wrap top bar, and the `eclipse` wallpaper
 - `fastfetch` with the Cyan1de logo and branded OS name
+
+## Live ISO
+
 - Custom terminal installer with language, network, timezone, keyboard, disk,
   account and review steps, plus a live package/command log
+- Best-effort automatic partitioning or `cfdisk` custom layout with LUKS,
+  alternate filesystems, swap and separate `/home`
 - Live user `live`, autologin on tty1, starts the terminal installer
 
 ## Installation
@@ -62,17 +72,14 @@ If GitHub is unreachable but the Arch mirrors work, the desktop configuration
 falls back to the snapshot bundled on the ISO. The Arch package installation
 itself always requires a working internet connection.
 
-## Live ISO differences
+## Live ISO notes
 
-- The Quickshell lockscreen is removed; `lock.sh` is a no-op and the lock keybind
-  is bound to nothing.
-- Idle locking is disabled by default.
 - tty1 autologins and starts the terminal installer. After it exits, a shell
-  remains available; run `start-hyprland` there for the live desktop. The
-  installed system is a fresh netinstall, not a copy of this live session.
+  remains.
+- The live ISO has no desktop session; the full desktop is installed on the
+  target by the netinstall.
 - Changes made in the live session are not persistent.
-- The terminal installer and its top-bar launcher are removed after
-  installation.
+- The terminal installer is removed after installation.
 
 ## Test in QEMU
 
