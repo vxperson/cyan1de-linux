@@ -183,6 +183,108 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Pointer glow and click pulse                                       */
+  /* ------------------------------------------------------------------ */
+  var pulse = document.querySelector(".pointer-pulse");
+  var finePointer = window.matchMedia("(pointer: fine)");
+  var quietMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  if (finePointer.matches && !quietMotion.matches) {
+    var targetX = window.innerWidth * 0.7;
+    var targetY = window.innerHeight * 0.28;
+    var currentX = targetX;
+    var currentY = targetY;
+    var glowFrame = 0;
+    var glowVisible = false;
+
+    var drawGlow = function () {
+      currentX += (targetX - currentX) * 0.14;
+      currentY += (targetY - currentY) * 0.14;
+      root.style.setProperty("--pointer-x", currentX.toFixed(1) + "px");
+      root.style.setProperty("--pointer-y", currentY.toFixed(1) + "px");
+      if (Math.abs(targetX - currentX) > 0.4 || Math.abs(targetY - currentY) > 0.4) {
+        glowFrame = window.requestAnimationFrame(drawGlow);
+      } else {
+        glowFrame = 0;
+      }
+    };
+
+    var scheduleGlow = function () {
+      if (!glowFrame) glowFrame = window.requestAnimationFrame(drawGlow);
+    };
+
+    var showGlow = function () {
+      if (!glowVisible) {
+        glowVisible = true;
+        root.style.setProperty("--pointer-opacity", "1");
+      }
+    };
+
+    var hideGlow = function () {
+      glowVisible = false;
+      root.style.setProperty("--pointer-opacity", "0");
+    };
+
+    window.addEventListener("pointermove", function (event) {
+      if (event.pointerType && event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      targetX = event.clientX;
+      targetY = event.clientY;
+      showGlow();
+      scheduleGlow();
+    }, { passive: true });
+
+    document.documentElement.addEventListener("mouseleave", hideGlow);
+    window.addEventListener("blur", hideGlow);
+
+    if (pulse) {
+      window.addEventListener("pointerdown", function (event) {
+        if (event.button !== 0) return;
+        pulse.style.setProperty("--pulse-x", event.clientX + "px");
+        pulse.style.setProperty("--pulse-y", event.clientY + "px");
+        pulse.classList.remove("is-pulsing");
+        void pulse.offsetWidth;
+        pulse.classList.add("is-pulsing");
+      }, { passive: true });
+      pulse.addEventListener("animationend", function () { pulse.classList.remove("is-pulsing"); });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Scroll: nav state and image parallax                               */
+  /* ------------------------------------------------------------------ */
+  var parallaxItems = Array.prototype.slice.call(document.querySelectorAll(".hero-shot, .split-shot"));
+  var scrollQueued = false;
+
+  function updateScroll() {
+    scrollQueued = false;
+    var y = window.scrollY || window.pageYOffset || 0;
+    root.classList.toggle("page-scrolled", y > 30);
+
+    if (quietMotion.matches || window.innerWidth < 720) {
+      parallaxItems.forEach(function (item) { item.style.setProperty("--py", "0px"); });
+      return;
+    }
+
+    parallaxItems.forEach(function (item) {
+      var rect = item.getBoundingClientRect();
+      var centre = rect.top + rect.height / 2;
+      var progress = (centre - window.innerHeight / 2) / window.innerHeight;
+      var shift = Math.max(-16, Math.min(16, progress * -22));
+      item.style.setProperty("--py", shift.toFixed(2) + "px");
+    });
+  }
+
+  function queueScroll() {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    window.requestAnimationFrame(updateScroll);
+  }
+
+  window.addEventListener("scroll", queueScroll, { passive: true });
+  window.addEventListener("resize", queueScroll, { passive: true });
+  updateScroll();
+
+  /* ------------------------------------------------------------------ */
   /* Small things                                                        */
   /* ------------------------------------------------------------------ */
   var year = document.getElementById("year");

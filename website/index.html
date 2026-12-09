@@ -16,6 +16,8 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <div class="pointer-pulse" aria-hidden="true"></div>
+
 
   <!-- Inline icon sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -108,7 +110,7 @@
   <main id="main">
     <!-- ================= HERO ================= -->
     <section class="hero" id="top">
-      <div class="hero-copy reveal">
+      <div class="hero-copy">
         <h1>A desktop that feels like glass.</h1>
         <p class="lede">Cyan1de is an Arch-based netinstall with a Hyprland and Quickshell desktop that is already put together. The settings panel, launcher, bar popups, workspace controls and capture tools all share one config &mdash; with liquid glass over the wallpaper, or solid surfaces when you want them.</p>
         <div class="hero-actions">
@@ -129,7 +131,7 @@
         </ul>
       </div>
 
-      <div class="hero-visual reveal">
+      <div class="hero-visual">
         <figure class="hero-shot">
           <a href="assets/shots/launcher.png" data-lightbox aria-label="Open the launcher screenshot at full size">
             <img src="assets/shots/launcher.png" alt="The Cyan1de launcher open over the eclipse wallpaper." width="1920" height="1080">
@@ -281,24 +283,6 @@
         <div class="install-copy reveal">
           <h2>One ISO.<br><span class="muted">A clean Arch underneath.</span></h2>
           <p class="lede">Cyan1de v1.0 is a minimal text installer. It connects, partitions, downloads Arch from the mirrors and installs the desktop on top. The live session has no desktop; the installed system does.</p>
-          <ol class="steps">
-            <li>
-              <span class="step-num">01</span>
-              <div><h3>Connect</h3><p>Ethernet is automatic; Wi-Fi is scanned and joined in the TUI. Continue appears only when the link is up.</p></div>
-            </li>
-            <li>
-              <span class="step-num">02</span>
-              <div><h3>Partition</h3><p>Best-effort automatic GPT + ESP + ext4 root, or a custom layout in <code>cfdisk</code> with ext4/btrfs/xfs, swap, LUKS root encryption and a separate <code>/home</code>.</p></div>
-            </li>
-            <li>
-              <span class="step-num">03</span>
-              <div><h3>Install</h3><p><code>pacstrap</code> pulls the base and desktop packages, then the installer fetches the Cyan1de config and applies the distro overrides.</p></div>
-            </li>
-            <li>
-              <span class="step-num">04</span>
-              <div><h3>Reboot</h3><p>systemd-boot, tty1 autologin and Hyprland. The first boot lands in the desktop; the installer is gone.</p></div>
-            </li>
-          </ol>
           <div class="install-actions">
             <a class="btn btn-accent" href="https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -312,34 +296,24 @@
           <p class="install-fine">UEFI only &middot; systemd-boot &middot; internet required &middot; the installer erases the selected disk.</p>
         </div>
 
-        <div class="tui-wrap reveal">
-          <div class="tui-window glass">
-            <div class="tui-chrome">
-              <span class="tui-dots"><i></i><i></i><i></i></span>
-              <span>cyan1de-installer &mdash; tty1</span>
-              <span class="tui-chrome-tag">alacritty</span>
-            </div>
-            <pre class="tui-pre"><span class="t-accent">┌─ Cyan1de Linux ─────────────────────────────────────────────┐</span>
-<span class="t-accent">│</span>  <span class="t-muted">2/7  Network</span>                                      <span class="t-muted">18:48</span>  <span class="t-accent">│</span>
-<span class="t-accent">│──────────────────────────────────────────────────────────────│</span>
-<span class="t-accent">│</span> <span class="t-ok">*</span> Language   English (United States) <span class="t-accent">│</span> Keyboard  English (US) <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-ok">*</span> Network    wlan0                  <span class="t-accent">│</span> Internet  yes          <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-muted">·</span> Timezone   Europe/Berlin          <span class="t-accent">│</span> Disk      /dev/nvme0n1  <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-muted">·</span> Keyboard   English (US)          <span class="t-accent">│</span> User      -            <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-muted">·</span> Disk       /dev/nvme0n1          <span class="t-accent">│</span> Host      cyan1de      <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-muted">·</span> Account    -                                         <span class="t-accent">│</span>
-<span class="t-accent">│</span> <span class="t-muted">·</span> Review     -                                         <span class="t-accent">│</span>
-<span class="t-accent">│</span>                                                              <span class="t-accent">│</span>
-<span class="t-accent">│</span>   <span class="t-ok">&gt;</span> <span class="t-selected">Continue</span>                                                <span class="t-accent">│</span>
-<span class="t-accent">│</span>     Wi-Fi                                                   <span class="t-accent">│</span>
-<span class="t-accent">│</span>                                                              <span class="t-accent">│</span>
-<span class="t-accent">│</span>  ↑↓ move   Enter select   Esc back   Tab Switch menus        <span class="t-accent">│</span>
-<span class="t-accent">└──────────────────────────────────────────────────────────────┘</span></pre>
-          </div>
-          <div class="tui-note">
-            The real installer is a text UI: seven steps, a live summary, and a command log during install.
-          </div>
-        </div>
+        <ol class="steps reveal">
+          <li>
+            <span class="step-num">01</span>
+            <div><h3>Connect</h3><p>Ethernet is automatic; Wi-Fi is scanned and joined in the TUI. Continue appears only when the link is up.</p></div>
+          </li>
+          <li>
+            <span class="step-num">02</span>
+            <div><h3>Partition</h3><p>Best-effort automatic GPT + ESP + ext4 root, or a custom layout in <code>cfdisk</code> with ext4/btrfs/xfs, swap, LUKS root encryption and a separate <code>/home</code>.</p></div>
+          </li>
+          <li>
+            <span class="step-num">03</span>
+            <div><h3>Install</h3><p><code>pacstrap</code> pulls the base and desktop packages, then the installer fetches the Cyan1de config and applies the distro overrides.</p></div>
+          </li>
+          <li>
+            <span class="step-num">04</span>
+            <div><h3>Reboot</h3><p>systemd-boot, tty1 autologin and Hyprland. The first boot lands in the desktop; the installer is gone.</p></div>
+          </li>
+        </ol>
       </div>
     </section>
 
