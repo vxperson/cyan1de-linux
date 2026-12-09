@@ -107,7 +107,7 @@ layout() {
     BOX_W=$((COLS - 4))
     [ "$BOX_W" -gt 118 ] && BOX_W=118
     BOX_H=$((ROWS - 4))
-    [ "$BOX_H" -gt 32 ] && BOX_H=32
+    [ "$BOX_H" -gt 28 ] && BOX_H=28
     [ "$BOX_H" -gt $((BOX_W - 6)) ] && BOX_H=$((BOX_W - 6))
     [ "$BOX_H" -lt 14 ] && BOX_H=14
     BOX_X=$(( (COLS - BOX_W) / 2 + 1 ))
