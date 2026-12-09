@@ -143,6 +143,8 @@ if [ "$PART_MODE" = auto ]; then
     ROOT_FS=ext4
     SWAP_MIB=0
     ENCRYPT=no
+    SEPARATE_HOME=no
+    HOME_MIB=0
 else
     [ -n "$ESP_PART" ] || fail "no EFI partition selected"
     [ -n "$ROOT_PART_CFG" ] || fail "no root partition selected"
