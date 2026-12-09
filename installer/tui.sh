@@ -43,8 +43,10 @@ NO_SUMMARY=0
 ERROR=""
 FOCUS=main
 EXPLORER_CUR=0
-MAX_STEP=0
 JUMP_STEP=-1
+SQ=""
+SCUR=0
+SRESULTS=()
 WIDGET_MODE="list"
 FOOTER_ESC="back"
 FOOTER_ACTION="select"
@@ -163,26 +165,39 @@ draw_topbar() {
 
 draw_sidebar() {
     [ "$SIDEBAR" = 1 ] || return 0
-    local i row mark color name text pad bg fg
+    local i row mark color name text pad locked=0
     for ((i = 0; i < TOTAL_STEPS; i++)); do
         row=$((R_TITLE + i))
         name="${STEP_NAMES[$i]}"
-        if [ "$i" -gt "$MAX_STEP" ]; then
+        locked=0
+        if [ "$i" -eq 5 ] && ! review_ready; then
+            locked=1
             mark="·"; color="$G"
-        elif [ "$i" -eq $((CURRENT_NUMBER - 1)) ]; then
-            mark="›"; color="$B$C"
-        elif [ "$i" -le "$MAX_STEP" ]; then
+        elif step_done "$i"; then
             mark="*"; color="$C"
         else
             mark="·"; color="$G"
         fi
+        if [ "$i" -eq $((CURRENT_NUMBER - 1)) ] && [ "$locked" = 0 ]; then
+            mark="›"; color="$B$C"
+        fi
         if [ "$FOCUS" = explorer ] && [ "$i" -eq "$EXPLORER_CUR" ]; then
-            text="> $name"
+            if [ "$locked" = 1 ]; then
+                text="> $name"
+                pad=$((18 - ${#text}))
+                [ "$pad" -lt 0 ] && pad=0
+                printf '\033[%d;%dH%s%s%*s%s' "$row" "$((BOX_X + 2))" "$G" "$text" "$pad" "" "$R" >&3
+            else
+                text="> $name"
+                pad=$((18 - ${#text}))
+                [ "$pad" -lt 0 ] && pad=0
+                printf '\033[%d;%dH%s%s%s%*s%s' "$row" "$((BOX_X + 2))" "$BG" "$FG" "$text" "$pad" "" "$R" >&3
+            fi
+        else
+            text="$mark $name"
             pad=$((18 - ${#text}))
             [ "$pad" -lt 0 ] && pad=0
-            printf '\033[%d;%dH%s%s%s%*s%s' "$row" "$((BOX_X + 2))" "$BG" "$FG" "$text" "$pad" "" "$R" >&3
-        else
-            printf '\033[%d;%dH%s%s%s %s%s%s' "$row" "$((BOX_X + 2))" "$color" "$mark" "$R" "$color" "$name" "$R" >&3
+            printf '\033[%d;%dH%s%s%s %s%s%s%*s' "$row" "$((BOX_X + 2))" "$color" "$mark" "$R" "$color" "$name" "$R" "$pad" "" >&3
         fi
     done
     for ((row = R_TITLE; row < R_FOOT; row++)); do
@@ -233,6 +248,7 @@ draw_footer() {
     fi
     local max=$((BOX_W - 6))
     [ ${#hint} -gt "$max" ] && hint="${hint:0:$((max - 3))}..."
+    printf '\033[%d;%dH%*s' "$R_FOOT" "$((BOX_X + 2))" "$((BOX_W - 4))" "" >&3
     printf '\033[%d;%dH%s%s%s' "$R_FOOT" "$((BOX_X + 2))" "$G" "$hint" "$R" >&3
 }
 
@@ -273,17 +289,41 @@ toggle_focus() {
     fi
 }
 
+step_done() {
+    case "$1" in
+        0) [ -n "$language_label" ] ;;
+        1) [ -n "$timezone" ] ;;
+        2) [ -n "$keyboard_label" ] ;;
+        3) [ -n "$disk" ] ;;
+        4) [ -n "$username" ] && [ -n "$password_hash" ] ;;
+        5) review_ready ;;
+        *) return 1 ;;
+    esac
+}
+
+review_ready() {
+    step_done 0 && step_done 1 && step_done 2 && step_done 3 && step_done 4
+}
+
+first_incomplete_step() {
+    local i
+    for i in 0 1 2 3 4; do
+        step_done "$i" || { printf '%s' "$i"; return; }
+    done
+    printf '5'
+}
+
 explorer_handle() {
     case "$KEY" in
         UP) [ "$EXPLORER_CUR" -gt 0 ] && EXPLORER_CUR=$((EXPLORER_CUR - 1)); return 1 ;;
-        DOWN) [ "$EXPLORER_CUR" -lt "$MAX_STEP" ] && EXPLORER_CUR=$((EXPLORER_CUR + 1)); return 1 ;;
+        DOWN) [ "$EXPLORER_CUR" -lt $((TOTAL_STEPS - 1)) ] && EXPLORER_CUR=$((EXPLORER_CUR + 1)); return 1 ;;
         TAB|ESC) FOCUS=main; return 1 ;;
         ENTER)
-            if [ "$EXPLORER_CUR" -le "$MAX_STEP" ]; then
-                JUMP_STEP="$EXPLORER_CUR"
-                return 2
+            if [ "$EXPLORER_CUR" -eq 5 ] && ! review_ready; then
+                return 1
             fi
-            return 1
+            JUMP_STEP="$EXPLORER_CUR"
+            return 2
             ;;
         *) return 1 ;;
     esac
@@ -345,6 +385,10 @@ draw_options() {
     local offset=0
     [ "$cur" -ge "$visible" ] && offset=$((cur - visible + 1))
     local i idx row text pad bg fg
+    for ((row = start - 1; row < R_FOOT; row++)); do
+        [ "$row" -lt 1 ] && continue
+        printf '\033[%d;%dH%*s' "$row" "$MAIN_X" "$CONTENT_W" "" >&3
+    done
     for ((i = 0; i < visible; i++)); do
         idx=$((offset + i))
         [ "$idx" -ge "$n" ] && break
@@ -383,21 +427,24 @@ choose() {
         MENU_SELECTED=""
     fi
     [ "$WIDGET_MODE" = "simple" ] || WIDGET_MODE=list
+    draw_page
+    draw_options "$R_LIST" "$cur" "${opts[@]}"
     while true; do
-        draw_page
-        draw_options "$R_LIST" "$cur" "${opts[@]}"
         read_key
         if [ "$FOCUS" = explorer ]; then
             explorer_handle
             [ "$?" -eq 2 ] && return 2
+            draw_sidebar
+            draw_footer
+            draw_options "$R_LIST" "$cur" "${opts[@]}"
             continue
         fi
         case "$KEY" in
-            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)) ;;
-            DOWN) [ "$cur" -lt $((n - 1)) ] && cur=$((cur + 1)) ;;
+            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)); draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
+            DOWN) [ "$cur" -lt $((n - 1)) ] && cur=$((cur + 1)); draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
             ENTER) MENU_RESULT="${opts[$cur]}"; return 0 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus ;;
+            TAB) toggle_focus; draw_sidebar; draw_footer; draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
             CTRL_C) return 130 ;;
         esac
     done
@@ -407,6 +454,7 @@ draw_input() {
     local label=$1 value=$2 placeholder=$3 mask=${4:-0}
     local shown="$value"
     [ "$mask" = 1 ] && shown=$(printf '%*s' "${#value}" "" | tr ' ' '*')
+    printf '\033[%d;%dH%*s' "$R_LIST" "$MAIN_X" "$CONTENT_W" "" >&3
     printf '\033[%d;%dH%s%s%s  ' "$R_LIST" "$MAIN_X" "$B$C" "$label" "$R" >&3
     if [ -z "$value" ]; then
         printf '%s%s%s' "$G" "$placeholder" "$R" >&3
@@ -420,24 +468,31 @@ ask_input() {
     local label=$1 placeholder=$2 value="${3:-}"
     local buf="$value"
     WIDGET_MODE=form
+    draw_page
+    draw_input "$label" "$buf" "$placeholder"
     while true; do
-        draw_page
-        draw_input "$label" "$buf" "$placeholder"
         read_key
         if [ "$FOCUS" = explorer ]; then
             explorer_handle
             [ "$?" -eq 2 ] && return 2
+            draw_sidebar
+            draw_footer
+            draw_input "$label" "$buf" "$placeholder"
             continue
         fi
         case "$KEY" in
             ENTER) INPUT_RESULT="$buf"; return 0 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus ;;
+            TAB) toggle_focus; draw_sidebar; draw_footer; draw_input "$label" "$buf" "$placeholder" ;;
             CTRL_C) return 130 ;;
             BACKSPACE) buf="${buf%?}" ;;
             CHAR) buf+="$CHAR" ;;
         esac
-        ERROR=""
+        if [ -n "$ERROR" ]; then
+            ERROR=""
+            draw_page
+        fi
+        draw_input "$label" "$buf" "$placeholder"
     done
 }
 
@@ -445,24 +500,31 @@ ask_password() {
     local label=$1
     local buf=""
     WIDGET_MODE=form
+    draw_page
+    draw_input "$label" "$buf" "At least 6 characters" 1
     while true; do
-        draw_page
-        draw_input "$label" "$buf" "At least 6 characters" 1
         read_key
         if [ "$FOCUS" = explorer ]; then
             explorer_handle
             [ "$?" -eq 2 ] && return 2
+            draw_sidebar
+            draw_footer
+            draw_input "$label" "$buf" "At least 6 characters" 1
             continue
         fi
         case "$KEY" in
             ENTER) INPUT_RESULT="$buf"; return 0 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus ;;
+            TAB) toggle_focus; draw_sidebar; draw_footer; draw_input "$label" "$buf" "At least 6 characters" 1 ;;
             CTRL_C) return 130 ;;
             BACKSPACE) buf="${buf%?}" ;;
             CHAR) buf+="$CHAR" ;;
         esac
-        ERROR=""
+        if [ -n "$ERROR" ]; then
+            ERROR=""
+            draw_page
+        fi
+        draw_input "$label" "$buf" "At least 6 characters" 1
     done
 }
 
@@ -474,47 +536,55 @@ password_input() {
     ask_password "$1"
 }
 
-search_select() {
-    local q="" cur=0
-    local -a results=()
-    WIDGET_MODE=search
-    while true; do
-        results=()
-        local tz priority
-        priority=${timezone:-$DEFAULT_TZ}
-        if [ -n "$priority" ] && { [ -z "$q" ] || [[ "${priority,,}" == *"${q,,}"* ]]; }; then
-            results+=("$priority")
+search_refresh() {
+    SRESULTS=()
+    local tz priority
+    priority=${timezone:-$DEFAULT_TZ}
+    if [ -n "$priority" ] && { [ -z "$SQ" ] || [[ "${priority,,}" == *"${SQ,,}"* ]]; }; then
+        SRESULTS+=("$priority")
+    fi
+    for tz in "${TZ_ALL[@]}"; do
+        [ "$tz" = "$priority" ] && continue
+        if [ -z "$SQ" ] || [[ "${tz,,}" == *"${SQ,,}"* ]]; then
+            SRESULTS+=("$tz")
         fi
-        for tz in "${TZ_ALL[@]}"; do
-            [ "$tz" = "$priority" ] && continue
-            if [ -z "$q" ] || [[ "${tz,,}" == *"${q,,}"* ]]; then
-                results+=("$tz")
-            fi
-        done
-        [ "$cur" -ge "${#results[@]}" ] && cur=0
-        draw_page
-        printf '\033[%d;%dH%sSearch%s  %s%s' "$R_LIST" "$MAIN_X" "$B$C" "$R" "$q" >&3
-        [ "$FOCUS" = explorer ] || printf '\033[7m \033[0m' >&3
-        draw_options "$((R_LIST + 2))" "$cur" "${results[@]}"
+    done
+    [ "$SCUR" -ge "${#SRESULTS[@]}" ] && SCUR=0
+    printf '\033[%d;%dH%*s' "$R_LIST" "$MAIN_X" "$CONTENT_W" "" >&3
+    printf '\033[%d;%dH%sSearch%s  %s%s' "$R_LIST" "$MAIN_X" "$B$C" "$R" "$SQ" >&3
+    [ "$FOCUS" = explorer ] || printf '\033[7m \033[0m' >&3
+    draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}"
+}
+
+search_select() {
+    SQ=""
+    SCUR=0
+    WIDGET_MODE=search
+    draw_page
+    search_refresh
+    while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
             explorer_handle
             [ "$?" -eq 2 ] && return 2
+            draw_sidebar
+            draw_footer
+            search_refresh
             continue
         fi
         case "$KEY" in
-            CHAR) q+="$CHAR"; cur=0; ERROR="" ;;
-            BACKSPACE) q="${q%?}"; cur=0; ERROR="" ;;
-            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)) ;;
-            DOWN) [ "$cur" -lt $((${#results[@]} - 1)) ] && cur=$((cur + 1)) ;;
+            CHAR) SQ+="$CHAR"; SCUR=0; search_refresh ;;
+            BACKSPACE) SQ="${SQ%?}"; SCUR=0; search_refresh ;;
+            UP) [ "$SCUR" -gt 0 ] && SCUR=$((SCUR - 1)); draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}" ;;
+            DOWN) [ "$SCUR" -lt $((${#SRESULTS[@]} - 1)) ] && SCUR=$((SCUR + 1)); draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}" ;;
             ENTER)
-                if [ ${#results[@]} -gt 0 ]; then
-                    SEARCH_RESULT="${results[$cur]}"
+                if [ ${#SRESULTS[@]} -gt 0 ]; then
+                    SEARCH_RESULT="${SRESULTS[$SCUR]}"
                     return 0
                 fi
                 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus ;;
+            TAB) toggle_focus; draw_sidebar; draw_footer; search_refresh ;;
             CTRL_C) return 130 ;;
         esac
     done
@@ -944,7 +1014,9 @@ install_system() {
 main() {
     local step=0
     while true; do
-        [ "$step" -gt "$MAX_STEP" ] && MAX_STEP=$step
+        if [ "$step" -eq 5 ] && ! review_ready; then
+            step=$(first_incomplete_step)
+        fi
         case "$step" in
             0) language_form ;;
             1) timezone_form ;;
@@ -957,6 +1029,9 @@ main() {
             0)
                 [ "$step" -eq 5 ] && break
                 step=$((step + 1))
+                while [ "$step" -le 4 ] && step_done "$step"; do
+                    step=$((step + 1))
+                done
                 ;;
             1)
                 if [ "$step" -eq 0 ]; then
