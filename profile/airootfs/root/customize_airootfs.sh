@@ -41,5 +41,5 @@ printf '# Managed by NetworkManager\n' > /etc/resolv.conf
 systemctl enable NetworkManager.service
 systemctl enable bluetooth.service
 
-# No display manager: getty@tty1 autologins and .bash_profile execs Hyprland.
+# No display manager: getty@tty1 autologins and .bash_profile starts the installer.
 systemctl set-default multi-user.target

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Cyan1de Linux terminal installer.
 #
-# A linear gum-based wizard. It collects the install settings, hashes the
-# password, writes a JSON config, then runs the install backend and renders
-# its PROGRESS/STEP/LOG/ERROR lines as a progress bar.
+# A linear gum wizard that collects the install settings, hashes the password,
+# writes a JSON config, then runs the install backend and renders its
+# PROGRESS/STEP/LOG/ERROR lines as a progress bar.
 set -u
 export TERM="${TERM:-linux}"
 
@@ -12,19 +12,27 @@ LOG="/tmp/cyan1de-install.log"
 BACKEND="/usr/local/lib/cyan1de/install.sh"
 
 language_label=""
-keyboard_label=""
+locale=""
 timezone=""
+timezone_label=""
+keyboard_label=""
+keyboard=""
 disk=""
+disk_line=""
 username=""
+full_name=""
+hostname=""
+hostname_input=""
+CHOOSE_SELECTED=""
 
-# The live ISO runs this on tty1. Give the console a readable Unicode font
-# before gum draws its borders and progress bar.
+# The live ISO runs this on tty1. The console needs a Unicode font for the
+# borders, arrows and progress bar; this is a no-op in a terminal emulator.
 if [ -t 0 ] && command -v setfont >/dev/null 2>&1; then
     setfont Lat2-Terminus16 2>/dev/null || true
 fi
 
 export GUM_CHOOSE_HEIGHT=14
-export GUM_FILTER_HEIGHT=14
+export GUM_FILTER_HEIGHT=12
 export GUM_CHOOSE_SHOW_HELP=false
 export GUM_CONFIRM_SHOW_HELP=false
 export GUM_INPUT_SHOW_HELP=false
@@ -35,40 +43,76 @@ ACCENT=6
 MUTED=8
 INK=0
 
+COLS=$(tput cols 2>/dev/null || echo 80)
+ROWS=$(tput lines 2>/dev/null || echo 25)
+UI_WIDTH=62
+[ "$COLS" -lt 70 ] && UI_WIDTH=$((COLS - 6))
+[ "$UI_WIDTH" -lt 30 ] && UI_WIDTH=30
+PAD=$(( (COLS - UI_WIDTH) / 2 ))
+[ "$PAD" -lt 0 ] && PAD=0
+CONTENT_PAD=$((PAD + 2))
+TOP=$(( (ROWS - 36) / 2 ))
+[ "$TOP" -lt 1 ] && TOP=1
+if [ "$ROWS" -lt 34 ]; then
+    TOP=0
+    GUM_CHOOSE_HEIGHT=$((ROWS - 20))
+    [ "$GUM_CHOOSE_HEIGHT" -lt 5 ] && GUM_CHOOSE_HEIGHT=5
+    GUM_FILTER_HEIGHT=$GUM_CHOOSE_HEIGHT
+fi
+
+TOTAL_STEPS=6
+
 trap 'tput cnorm 2>/dev/null || true' EXIT
 trap 'cancel' INT
 
 header() {
     clear
     gum style --border normal --border-foreground "$ACCENT" \
-        --foreground "$ACCENT" --bold --padding "1 4" --margin "1 2" \
-        --width 68 --align center "Cyan1de Linux"
-    gum style --foreground "$MUTED" --margin "0 2" "Terminal installer"
+        --foreground "$ACCENT" --bold --padding "1 4" --margin "$TOP $PAD 1 $PAD" \
+        --width "$UI_WIDTH" --align center "Cyan1de Linux"
+}
+
+summary_value() {
+    [ -n "$1" ] && printf '%s' "$1" || printf '\033[38;5;%sm—\033[0m' "$MUTED"
 }
 
 summary() {
-    gum style --foreground "$MUTED" --margin "0 2" \
-        "Language: ${language_label:--}   Keyboard: ${keyboard_label:--}"
-    gum style --foreground "$MUTED" --margin "0 2" \
-        "Timezone: ${timezone:--}   Disk: ${disk:--}   User: ${username:--}"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "$(printf 'Language  ')${language_label:--}    $(printf 'Keyboard  ')${keyboard_label:--}"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "$(printf 'Timezone  ')${timezone_label:--}    $(printf 'Disk  ')${disk:--}"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "$(printf 'User  ')${username:--}    $(printf 'Host  ')${hostname:-cyan1de}"
 }
 
+CURRENT_NUMBER=""
+CURRENT_TITLE=""
+CURRENT_HINT=""
+
 section() {
-    clear
+    CURRENT_NUMBER="$1"
+    CURRENT_TITLE="$2"
+    CURRENT_HINT="${3:-}"
     header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "> $1  $2"
-    [ -n "${3:-}" ] && gum style --foreground "$MUTED" --margin "0 2" "$3"
+    gum style --foreground "$ACCENT" --bold --margin "1 $PAD" \
+        "$CURRENT_NUMBER/$TOTAL_STEPS  $CURRENT_TITLE"
+    [ -n "$CURRENT_HINT" ] && gum style --foreground "$MUTED" --margin "0 $PAD" "$CURRENT_HINT"
     echo
     summary
     echo
 }
 
+redraw() {
+    [ -n "$CURRENT_NUMBER" ] || return 0
+    section "$CURRENT_NUMBER" "$CURRENT_TITLE" "$CURRENT_HINT"
+}
+
 note() {
-    gum style --foreground "$MUTED" --margin "0 2" "$1"
+    gum style --foreground "$MUTED" --margin "0 $PAD" "$1"
 }
 
 fail() {
-    gum style --foreground 1 --margin "1 2" "$1"
+    gum style --foreground 1 --margin "1 $PAD" "$1"
     echo
     read -r -p "Press Enter to close..." _ 2>/dev/null || true
     exit 1
@@ -77,38 +121,69 @@ fail() {
 cancel() {
     tput cnorm 2>/dev/null || true
     echo
-    gum style --foreground 1 --margin "1 2" "Installation cancelled."
+    gum style --foreground 1 --margin "1 $PAD" "Installation cancelled."
     exit 130
 }
 
 choose() {
     local header="$1"
     shift
-    gum choose --header "$header" --cursor.foreground "$ACCENT" \
-        --header.foreground "$ACCENT" --selected.foreground "$INK" \
-        --selected.background "$ACCENT" --cursor-prefix "› " \
-        --selected-prefix "* " --unselected-prefix "  " "$@"
+    local args=(--cursor.foreground "$ACCENT"
+        --header.foreground "$ACCENT" --selected.foreground "$INK"
+        --selected.background "$ACCENT" --cursor-prefix "› "
+        --selected-prefix "* " --unselected-prefix "  "
+        --padding "0 0 0 $CONTENT_PAD")
+    [ -n "$header" ] && args+=(--header "$header")
+    [ -n "$CHOOSE_SELECTED" ] && args+=(--selected "$CHOOSE_SELECTED")
+    gum choose "${args[@]}" "$@"
 }
 
 input() {
     local prompt="$1"
     local placeholder="$2"
-    shift 2
-    gum input --prompt "$prompt" --placeholder "$placeholder" \
-        --prompt.foreground "$ACCENT" --cursor.foreground "$ACCENT" \
-        --placeholder.foreground "$MUTED" "$@"
+    local value="${3:-}"
+    local args=(--prompt "$prompt" --placeholder "$placeholder"
+        --prompt.foreground "$ACCENT" --cursor.foreground "$ACCENT"
+        --placeholder.foreground "$MUTED" --padding "0 0 0 $CONTENT_PAD")
+    [ -n "$value" ] && args+=(--value "$value")
+    gum input "${args[@]}"
 }
 
 password_input() {
     local prompt="$1"
     gum input --password --prompt "$prompt" --placeholder "At least 6 characters" \
         --prompt.foreground "$ACCENT" --cursor.foreground "$ACCENT" \
-        --placeholder.foreground "$MUTED"
+        --placeholder.foreground "$MUTED" --padding "0 0 0 $CONTENT_PAD"
+}
+
+rule() {
+    local line=""
+    local i
+    for ((i = 0; i < UI_WIDTH; i++)); do line+="─"; done
+    gum style --foreground "$MUTED" --margin "1 $PAD" "$line"
+}
+
+FOOTER_ACTION=""
+
+footer() {
+    local step=$1
+    local options
+    redraw
+    [ "$step" -eq 5 ] && review_table
+    rule
+    case "$step" in
+        0) options=("Continue  →" "Cancel") ;;
+        $((TOTAL_STEPS - 1))) options=("Install Cyan1de" "←  Back" "Cancel") ;;
+        *) options=("Continue  →" "←  Back" "Cancel") ;;
+    esac
+    CHOOSE_SELECTED=""
+    FOOTER_ACTION=$(choose " " "${options[@]}") || return 1
 }
 
 language_form() {
-    section "1/6" "Language & region" "Choose how the installed system should speak."
+    section 1 "Language" "Choose the language for the installed system."
     local choice
+    CHOOSE_SELECTED="$language_label"
     choice=$(choose "Language" \
         "English (United States)" \
         "English (United Kingdom)" \
@@ -123,7 +198,7 @@ language_form() {
         "Japanese" \
         "Chinese (Simplified)" \
         "Turkish") || cancel
-
+    CHOOSE_SELECTED=""
     language_label="$choice"
     case "$choice" in
         "English (United States)") locale="en_US.UTF-8" ;;
@@ -141,22 +216,62 @@ language_form() {
         "Turkish") locale="tr_TR.UTF-8" ;;
         *) locale="en_US.UTF-8" ;;
     esac
+}
 
-    clear
-    header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "> 1/6  Language & region · Timezone"
-    summary
-    echo
-    timezone=$(timedatectl list-timezones 2>/dev/null |
-        gum filter --header "Select timezone" --height 12 \
-            --value "Europe/Berlin" --header.foreground "$ACCENT" \
-            --match.foreground "$ACCENT" --prompt.foreground "$ACCENT") || cancel
-    [ -n "$timezone" ] || timezone="Europe/Berlin"
+COMMON_TIMEZONES=(
+    "UTC"
+    "Europe/London"
+    "Europe/Berlin"
+    "Europe/Paris"
+    "Europe/Madrid"
+    "Europe/Rome"
+    "Europe/Warsaw"
+    "Europe/Istanbul"
+    "America/New_York"
+    "America/Chicago"
+    "America/Denver"
+    "America/Los_Angeles"
+    "America/Sao_Paulo"
+    "Asia/Tokyo"
+    "Asia/Shanghai"
+    "Asia/Kolkata"
+    "Australia/Sydney"
+)
+
+timezone_form() {
+    section 2 "Timezone" "Set the system clock and the desktop clock."
+    local options=("${COMMON_TIMEZONES[@]}") choice
+    if [ -n "$timezone" ]; then
+        local known=0 zone
+        for zone in "${COMMON_TIMEZONES[@]}"; do
+            [ "$zone" = "$timezone" ] && known=1 && break
+        done
+        [ "$known" -eq 0 ] && options=("$timezone" "${options[@]}")
+    fi
+    options+=("Other (search all timezones)")
+
+    CHOOSE_SELECTED="$timezone"
+    choice=$(choose "Timezone" "${options[@]}") || cancel
+    CHOOSE_SELECTED=""
+
+    if [ "$choice" = "Other (search all timezones)" ]; then
+        choice=$(timedatectl list-timezones 2>/dev/null |
+            gum filter --header "Search timezones" --height 12 \
+                --placeholder "Type to search, e.g. Europe/Berlin" \
+                --padding "0 0 0 $CONTENT_PAD" \
+                --header.foreground "$ACCENT" --match.foreground "$ACCENT" \
+                --prompt.foreground "$ACCENT") || cancel
+    fi
+
+    [ -n "$choice" ] || return
+    timezone="$choice"
+    timezone_label="$choice"
 }
 
 keyboard_form() {
-    section "2/6" "Keyboard" "This layout is used by the console and the Hyprland session."
+    section 3 "Keyboard" "This layout is used by the console and the Hyprland session."
     local choice
+    CHOOSE_SELECTED="$keyboard_label"
     choice=$(choose "Keyboard layout" \
         "English (US)" \
         "English (UK)" \
@@ -172,7 +287,7 @@ keyboard_form() {
         "Japanese" \
         "Chinese" \
         "Turkish") || cancel
-
+    CHOOSE_SELECTED=""
     keyboard_label="$choice"
     case "$choice" in
         "English (US)") keyboard="us" ;;
@@ -208,7 +323,7 @@ live_disk() {
 }
 
 disk_form() {
-    section "3/6" "Target disk" "Everything on the selected disk will be erased."
+    section 4 "Target disk" "Everything on the selected disk will be erased."
     local root live line device options=()
     root=$(root_disk)
     live=$(live_disk)
@@ -224,67 +339,62 @@ disk_form() {
 
     [ ${#options[@]} -gt 0 ] || fail "No installable disks found."
     local choice
+    CHOOSE_SELECTED="$disk_line"
     choice=$(choose "Select the disk to erase" "${options[@]}") || cancel
+    CHOOSE_SELECTED=""
+    disk_line="$choice"
     disk=${choice%% *}
 }
 
 user_form() {
-    section "4/6" "Create your account" "This user owns the installed desktop."
+    section 5 "Account" "This user owns the installed desktop."
 
     while true; do
-        username=$(input "Username> " "cyan") || cancel
+        username=$(input "Username> " "cyan" "$username") || cancel
         if [[ "$username" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
             break
         fi
-        gum style --foreground 1 --margin "0 2" \
-            "Use lowercase letters, numbers, underscores or dashes."
+        note "Use lowercase letters, numbers, underscores or dashes."
     done
 
-    full_name=$(input "Full name> " "Optional") || cancel
-    [ -n "$full_name" ] || full_name=""
+    full_name=$(input "Full name> " "Optional" "$full_name") || cancel
 
     while true; do
-        hostname=$(input "Hostname> " "cyan1de") || cancel
-        if [ -z "$hostname" ]; then
-            hostname="cyan1de"
-            break
-        fi
+        hostname_input=$(input "Hostname> " "cyan1de" "$hostname_input") || cancel
+        hostname=${hostname_input:-cyan1de}
         if [[ "$hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
             break
         fi
-        gum style --foreground 1 --margin "0 2" \
-            "Hostname must start with a letter or number and contain only letters, numbers, dots and dashes."
+        note "Hostname must start with a letter or number and contain only letters, numbers, dots and dashes."
     done
 
     while true; do
+        local password password_confirm
         password=$(password_input "Password> ") || cancel
         password_confirm=$(password_input "Confirm> ") || cancel
         if [ ${#password} -ge 6 ] && [ "$password" = "$password_confirm" ]; then
+            password_hash=$(printf '%s' "$password" | openssl passwd -6 -stdin) ||
+                fail "Could not hash the password."
+            [ -n "$password_hash" ] || fail "Could not hash the password."
+            password=""
+            password_confirm=""
             break
         fi
         if [ ${#password} -lt 6 ]; then
-            gum style --foreground 1 --margin "0 2" \
-                "The password must have at least 6 characters."
+            note "The password must have at least 6 characters."
         else
-            gum style --foreground 1 --margin "0 2" \
-                "The passwords do not match."
+            note "The passwords do not match."
         fi
     done
-
-    password_hash=$(printf '%s' "$password" | openssl passwd -6 -stdin) ||
-        fail "Could not hash the password."
-    [ -n "$password_hash" ] || fail "Could not hash the password."
-    password=""
-    password_confirm=""
 }
 
-review_form() {
-    section "5/6" "Review" "Check the choices before writing to disk."
+review_table() {
     {
-        printf 'Field\tValue\n'
-        printf 'Language\t%s\n' "$locale"
+        printf 'Setting\tValue\n'
+        printf 'Language\t%s\n' "$language_label"
+        printf 'Locale\t%s\n' "$locale"
         printf 'Timezone\t%s\n' "$timezone"
-        printf 'Keyboard\t%s\n' "$keyboard"
+        printf 'Keyboard\t%s\n' "$keyboard_label"
         printf 'Disk\t%s\n' "$disk"
         printf 'Username\t%s\n' "$username"
         printf 'Full name\t%s\n' "${full_name:--}"
@@ -292,8 +402,14 @@ review_form() {
         printf 'Automatic start\tEnabled\n'
     } | gum table -s $'\t' -p --border normal \
         --border.foreground "$ACCENT" --header.foreground "$ACCENT" \
-        --cell.foreground 252
+        --cell.foreground 252 |
+        sed "s/^/$(printf '%*s' "$CONTENT_PAD" '')/"
     echo
+}
+
+review_form() {
+    section 6 "Review" "Check the choices before writing to disk."
+    review_table
 }
 
 write_config() {
@@ -343,24 +459,32 @@ PY
 draw_progress() {
     local pct=$1
     local label=$2
-    local width=40
+    local width=$((UI_WIDTH - 12))
+    local maxbar=$((COLS - CONTENT_PAD - 30))
+    [ "$width" -gt "$maxbar" ] && width=$maxbar
+    [ "$width" -lt 12 ] && width=12
+    local labelmax=$((COLS - CONTENT_PAD - width - 10))
+    [ "$labelmax" -lt 8 ] && labelmax=8
     local filled=$((pct * width / 100))
     local empty=$((width - filled))
-    local bar=""
-    local i
+    local bar="" i
     for ((i = 0; i < filled; i++)); do bar+="█"; done
     for ((i = 0; i < empty; i++)); do bar+="░"; done
-    printf '\r\033[2K  \033[38;5;%sm%s\033[38;5;238m%s\033[0m  %3d%%  %s' \
-        "$ACCENT" "${bar:0:filled}" "${bar:filled}" "$pct" "${label:0:64}"
+    [ ${#label} -gt "$labelmax" ] && label="${label:0:$((labelmax - 1))}…"
+    printf '\r\033[2K%*s\033[38;5;%sm%s\033[38;5;238m%s\033[0m  %3d%%  %s' \
+        "$CONTENT_PAD" "" "$ACCENT" "$bar" "" "$pct" "$label"
 }
 
 install_system() {
     write_config || fail "Could not write the installer configuration."
 
-    clear
     header
-    gum style --foreground "$ACCENT" --bold --margin "1 2" "> 6/6  Installing Cyan1de Linux"
-    gum style --foreground "$MUTED" --margin "0 2" "Log: $LOG"
+    gum style --foreground "$ACCENT" --bold --margin "1 $PAD" "Installing Cyan1de Linux"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "$language_label · $timezone · $keyboard_label"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "Erasing $disk · user $username · host $hostname"
+    gum style --foreground "$MUTED" --margin "0 $PAD" "Log: $LOG"
     echo
     printf '\033[?25l'
     : >"$LOG"
@@ -389,21 +513,22 @@ install_system() {
     printf '\n\n\033[?25h'
 
     if [ "$status" -ne 0 ] || grep -q '^ERROR ' "$LOG" 2>/dev/null; then
-        gum style --foreground 1 --margin "0 2" "Installation failed."
+        gum style --foreground 1 --margin "0 $PAD" "Installation failed."
         local error
         error=$(grep '^ERROR ' "$LOG" 2>/dev/null | tail -n1 | cut -d' ' -f2-)
-        [ -n "$error" ] && gum style --foreground 1 --margin "0 2" "$error"
-        gum style --foreground "$MUTED" --margin "0 2" "See $LOG for details."
+        [ -n "$error" ] && gum style --foreground 1 --margin "0 $PAD" "$error"
+        note "See $LOG for details."
         read -r -p "Press Enter to close..." _ 2>/dev/null || true
         exit 1
     fi
 
     echo
-    gum style --foreground 2 --bold --margin "0 2" "Installation complete"
-    gum style --foreground "$MUTED" --margin "0 2" \
-        "The live session is still running. Reboot to start the new system."
+    gum style --foreground 2 --bold --margin "0 $PAD" "Installation complete"
+    gum style --foreground "$MUTED" --margin "0 $PAD" \
+        "Cyan1de Linux is installed on $disk. Reboot to start it."
     local action
-    action=$(choose "Reboot into Cyan1de Linux?" "Reboot now" "Close") || cancel
+    CHOOSE_SELECTED=""
+    action=$(choose "What now?" "Reboot now" "Close") || cancel
     if [ "$action" = "Reboot now" ]; then
         sudo -n systemctl reboot
     else
@@ -412,16 +537,26 @@ install_system() {
 }
 
 main() {
+    local step=0 action
     while true; do
-        language_form
-        keyboard_form
-        disk_form
-        user_form
-        review_form
-        if [ "$(choose "Erase $disk and install Cyan1de Linux?" \
-                "Install Cyan1de" "Start over")" = "Install Cyan1de" ]; then
-            break
-        fi
+        case "$step" in
+            0) language_form ;;
+            1) timezone_form ;;
+            2) keyboard_form ;;
+            3) disk_form ;;
+            4) user_form ;;
+            5) review_form ;;
+            *) break ;;
+        esac
+
+        footer "$step" || cancel
+        action="$FOOTER_ACTION"
+        case "$action" in
+            "Continue  →") step=$((step + 1)) ;;
+            "←  Back") step=$((step - 1)) ;;
+            "Install Cyan1de") break ;;
+            *) cancel ;;
+        esac
     done
     install_system
 }
