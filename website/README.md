@@ -1,10 +1,8 @@
 # Cyan1de Linux website
 
-Static, dependency-free site for the distro. It is laid out like a technical
-manual: contents sidebar, reference tables and a screenshot index. It uses the
-same palette and JetBrains Mono as the desktop, and shows the liquid-glass
-language once, in the Effects comparison, rather than across the whole page.
-A dark/light toggle sits in the top bar.
+Static, dependency-free site for the distro. It uses the same palette,
+JetBrains Mono, 12 px panel radius and liquid-glass language as the Quickshell
+desktop, with a global **Liquid glass** switch and a dark/light toggle.
 
 ## Preview locally
 
