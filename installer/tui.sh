@@ -380,6 +380,30 @@ read_key() {
     esac
 }
 
+option_offset() {
+    local cur=$1 visible=$2 offset=0
+    [ "$cur" -ge "$visible" ] && offset=$((cur - visible + 1))
+    printf '%s' "$offset"
+}
+
+draw_option_row() {
+    local row=$1 idx=$2 cur=$3 opt=$4
+    local text pad bg fg
+    if [ "$idx" -eq "$cur" ] && [ "$FOCUS" != explorer ]; then
+        text="› $opt"
+        bg="$BG"; fg="$FG"
+    else
+        text="  $opt"
+        bg=""; fg=""
+    fi
+    if [ ${#text} -gt "$CONTENT_W" ]; then
+        text="${text:0:$((CONTENT_W - 3))}..."
+    fi
+    pad=$((CONTENT_W - ${#text}))
+    [ "$pad" -lt 0 ] && pad=0
+    printf '\033[%d;%dH%s%s%s%*s%s' "$row" "$MAIN_X" "$bg" "$fg" "$text" "$pad" "" "$R" >&3
+}
+
 draw_options() {
     local start=$1 cur=$2
     shift 2
@@ -389,7 +413,7 @@ draw_options() {
     [ "$visible" -lt 3 ] && visible=3
     local offset=0
     [ "$cur" -ge "$visible" ] && offset=$((cur - visible + 1))
-    local i idx row text pad bg fg
+    local i idx row
     for ((row = start - 1; row < R_FOOT; row++)); do
         [ "$row" -lt 1 ] && continue
         printf '\033[%d;%dH%*s' "$row" "$MAIN_X" "$CONTENT_W" "" >&3
@@ -397,20 +421,7 @@ draw_options() {
     for ((i = 0; i < visible; i++)); do
         idx=$((offset + i))
         [ "$idx" -ge "$n" ] && break
-        row=$((start + i))
-        if [ "$idx" -eq "$cur" ] && [ "$FOCUS" != explorer ]; then
-            text="› ${opts[$idx]}"
-            bg="$BG"; fg="$FG"
-        else
-            text="  ${opts[$idx]}"
-            bg=""; fg=""
-        fi
-        if [ ${#text} -gt "$CONTENT_W" ]; then
-            text="${text:0:$((CONTENT_W - 3))}..."
-        fi
-        pad=$((CONTENT_W - ${#text}))
-        [ "$pad" -lt 0 ] && pad=0
-        printf '\033[%d;%dH%s%s%s%*s%s' "$row" "$MAIN_X" "$bg" "$fg" "$text" "$pad" "" "$R" >&3
+        draw_option_row "$((start + i))" "$idx" "$cur" "${opts[$idx]}"
     done
     if [ "$offset" -gt 0 ]; then
         printf '\033[%d;%dH%s↑ more%s' "$((start - 1))" "$MAIN_X" "$G" "$R" >&3
@@ -424,7 +435,7 @@ choose() {
     local header="$1"
     shift
     local -a opts=("$@")
-    local n=${#opts[@]} cur=0 i
+    local n=${#opts[@]} cur=0 i visible old off oldoff newoff
     if [ -n "$MENU_SELECTED" ]; then
         for ((i = 0; i < n; i++)); do
             [ "${opts[$i]}" = "$MENU_SELECTED" ] && cur=$i && break
@@ -432,6 +443,8 @@ choose() {
         MENU_SELECTED=""
     fi
     [ "$WIDGET_MODE" = "simple" ] || WIDGET_MODE=list
+    visible=$((R_FOOT - R_LIST - 1))
+    [ "$visible" -lt 3 ] && visible=3
     draw_page
     draw_options "$R_LIST" "$cur" "${opts[@]}"
     while true; do
@@ -441,15 +454,50 @@ choose() {
             [ "$?" -eq 2 ] && return 2
             draw_sidebar
             draw_footer
-            draw_options "$R_LIST" "$cur" "${opts[@]}"
+            if [ "$FOCUS" = main ]; then
+                off=$(option_offset "$cur" "$visible")
+                draw_option_row "$((R_LIST + cur - off))" "$cur" "$cur" "${opts[$cur]}"
+            fi
             continue
         fi
         case "$KEY" in
-            UP) [ "$cur" -gt 0 ] && cur=$((cur - 1)); draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
-            DOWN) [ "$cur" -lt $((n - 1)) ] && cur=$((cur + 1)); draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
+            UP)
+                if [ "$cur" -gt 0 ]; then
+                    old=$cur
+                    off=$(option_offset "$old" "$visible")
+                    cur=$((cur - 1))
+                    newoff=$(option_offset "$cur" "$visible")
+                    if [ "$off" -eq "$newoff" ]; then
+                        draw_option_row "$((R_LIST + old - off))" "$old" "$cur" "${opts[$old]}"
+                        draw_option_row "$((R_LIST + cur - newoff))" "$cur" "$cur" "${opts[$cur]}"
+                    else
+                        draw_options "$R_LIST" "$cur" "${opts[@]}"
+                    fi
+                fi
+                ;;
+            DOWN)
+                if [ "$cur" -lt $((n - 1)) ]; then
+                    old=$cur
+                    off=$(option_offset "$old" "$visible")
+                    cur=$((cur + 1))
+                    newoff=$(option_offset "$cur" "$visible")
+                    if [ "$off" -eq "$newoff" ]; then
+                        draw_option_row "$((R_LIST + old - off))" "$old" "$cur" "${opts[$old]}"
+                        draw_option_row "$((R_LIST + cur - newoff))" "$cur" "$cur" "${opts[$cur]}"
+                    else
+                        draw_options "$R_LIST" "$cur" "${opts[@]}"
+                    fi
+                fi
+                ;;
             ENTER) MENU_RESULT="${opts[$cur]}"; return 0 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus; draw_sidebar; draw_footer; draw_options "$R_LIST" "$cur" "${opts[@]}" ;;
+            TAB)
+                toggle_focus
+                draw_sidebar
+                draw_footer
+                off=$(option_offset "$cur" "$visible")
+                draw_option_row "$((R_LIST + cur - off))" "$cur" "$cur" "${opts[$cur]}"
+                ;;
             CTRL_C) return 130 ;;
         esac
     done
@@ -541,7 +589,13 @@ password_input() {
     ask_password "$1"
 }
 
-search_refresh() {
+draw_search_line() {
+    printf '\033[%d;%dH%*s' "$R_LIST" "$MAIN_X" "$CONTENT_W" "" >&3
+    printf '\033[%d;%dH%sSearch%s  %s%s' "$R_LIST" "$MAIN_X" "$B$C" "$R" "$SQ" >&3
+    [ "$FOCUS" = explorer ] || printf '\033[7m \033[0m' >&3
+}
+
+search_build() {
     SRESULTS=()
     local tz priority
     priority=${timezone:-$DEFAULT_TZ}
@@ -555,16 +609,21 @@ search_refresh() {
         fi
     done
     [ "$SCUR" -ge "${#SRESULTS[@]}" ] && SCUR=0
-    printf '\033[%d;%dH%*s' "$R_LIST" "$MAIN_X" "$CONTENT_W" "" >&3
-    printf '\033[%d;%dH%sSearch%s  %s%s' "$R_LIST" "$MAIN_X" "$B$C" "$R" "$SQ" >&3
-    [ "$FOCUS" = explorer ] || printf '\033[7m \033[0m' >&3
+}
+
+search_refresh() {
+    search_build
+    draw_search_line
     draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}"
 }
 
 search_select() {
     SQ=""
     SCUR=0
+    local visible old off oldoff newoff
     WIDGET_MODE=search
+    visible=$((R_FOOT - (R_LIST + 2) - 1))
+    [ "$visible" -lt 3 ] && visible=3
     draw_page
     search_refresh
     while true; do
@@ -574,14 +633,44 @@ search_select() {
             [ "$?" -eq 2 ] && return 2
             draw_sidebar
             draw_footer
-            search_refresh
+            if [ "$FOCUS" = main ]; then
+                draw_search_line
+                off=$(option_offset "$SCUR" "$visible")
+                draw_option_row "$((R_LIST + 2 + SCUR - off))" "$SCUR" "$SCUR" "${SRESULTS[$SCUR]:-}"
+            fi
             continue
         fi
         case "$KEY" in
             CHAR) SQ+="$CHAR"; SCUR=0; search_refresh ;;
             BACKSPACE) SQ="${SQ%?}"; SCUR=0; search_refresh ;;
-            UP) [ "$SCUR" -gt 0 ] && SCUR=$((SCUR - 1)); draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}" ;;
-            DOWN) [ "$SCUR" -lt $((${#SRESULTS[@]} - 1)) ] && SCUR=$((SCUR + 1)); draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}" ;;
+            UP)
+                if [ "$SCUR" -gt 0 ]; then
+                    old=$SCUR
+                    off=$(option_offset "$old" "$visible")
+                    SCUR=$((SCUR - 1))
+                    newoff=$(option_offset "$SCUR" "$visible")
+                    if [ "$off" -eq "$newoff" ]; then
+                        draw_option_row "$((R_LIST + 2 + old - off))" "$old" "$SCUR" "${SRESULTS[$old]}"
+                        draw_option_row "$((R_LIST + 2 + SCUR - newoff))" "$SCUR" "$SCUR" "${SRESULTS[$SCUR]}"
+                    else
+                        draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}"
+                    fi
+                fi
+                ;;
+            DOWN)
+                if [ "$SCUR" -lt $((${#SRESULTS[@]} - 1)) ]; then
+                    old=$SCUR
+                    off=$(option_offset "$old" "$visible")
+                    SCUR=$((SCUR + 1))
+                    newoff=$(option_offset "$SCUR" "$visible")
+                    if [ "$off" -eq "$newoff" ]; then
+                        draw_option_row "$((R_LIST + 2 + old - off))" "$old" "$SCUR" "${SRESULTS[$old]}"
+                        draw_option_row "$((R_LIST + 2 + SCUR - newoff))" "$SCUR" "$SCUR" "${SRESULTS[$SCUR]}"
+                    else
+                        draw_options "$((R_LIST + 2))" "$SCUR" "${SRESULTS[@]}"
+                    fi
+                fi
+                ;;
             ENTER)
                 if [ ${#SRESULTS[@]} -gt 0 ]; then
                     SEARCH_RESULT="${SRESULTS[$SCUR]}"
@@ -589,7 +678,14 @@ search_select() {
                 fi
                 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus; draw_sidebar; draw_footer; search_refresh ;;
+            TAB)
+                toggle_focus
+                draw_sidebar
+                draw_footer
+                draw_search_line
+                off=$(option_offset "$SCUR" "$visible")
+                draw_option_row "$((R_LIST + 2 + SCUR - off))" "$SCUR" "$SCUR" "${SRESULTS[$SCUR]:-}"
+                ;;
             CTRL_C) return 130 ;;
         esac
     done
