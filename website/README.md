@@ -22,6 +22,6 @@ the current file list live in
 
 ## Deployment
 
-**Not deployed yet.** Do not add a GitHub Pages workflow or push a Pages
-configuration until requested. The site can be served from this folder as-is
-when it is ready.
+Published from `website/` by `.github/workflows/pages.yml`.
+
+<https://vxperson.github.io/cyan1de-linux/>
