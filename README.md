@@ -1,19 +1,81 @@
 # Cyan1de Linux
 
-An Arch-based installer ISO built from the [cyan1de](https://github.com/vxperson/cyan1de)
-configuration. The full Hyprland + Quickshell desktop is installed onto the
-target; the live ISO is a minimal text installer. The desktop configuration is
-a git submodule at `desktop/`, so the ISO can be pinned to a known-good config
-commit.
+An Arch-based netinstall with a Hyprland and Quickshell desktop that is
+already put together. The live ISO is a minimal text installer. The installed
+system gets the full desktop from the [cyan1de](https://github.com/vxperson/cyan1de)
+configuration, pinned as a submodule.
 
-The live ISO boots straight into a custom terminal (TUI) installer on tty1.
-The installer is live-only; it is removed from the installed system.
-Installation is a netinstall: the target is built from the Arch mirrors, then
-the Cyan1de desktop configuration is fetched.
+**Website:** <https://vxperson.github.io/cyan1de-linux/>
+**Release:** <https://github.com/vxperson/cyan1de-linux/releases/tag/v1.0>
+
+![The Cyan1de launcher over the eclipse wallpaper](website/assets/shots/launcher.png)
+
+## Download
+
+Version 1.0, 1.1 GB:
+
+<https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso>
+
+```
+SHA-256  9d0ddd98d3567d8eea64276972eebab076760a42023f34cefb0c275d6d93621c
+```
+
+```sh
+sha256sum cyan1de-linux-2026.12.09-x86_64.iso
+```
+
+The ISO is not GPG-signed. UEFI only, systemd-boot, x86_64.
+
+## What it is
+
+The live ISO boots to tty1 and starts a custom terminal installer. There is no
+live desktop. The installer connects to the network, partitions a disk, runs
+`pacstrap` against the Arch mirrors, installs the desktop configuration from
+GitHub, and reboots into Hyprland.
+
+The desktop configuration is a git submodule at `desktop/`, so the ISO can be
+pinned to a known-good config commit. Distro-only pieces (settings pages,
+bootloader page, bar overrides, lock screen, autostart) live in this repository
+and are applied during installation.
+
+## Installed system
+
+- Hyprland on Wayland, Quickshell bar and popups
+- Liquid glass drawn by Quickshell, or solid surfaces with one switch
+- Settings for appearance, windows, effects, input, keybindings, monitors,
+  notifications, autostart, programs, environment, rules and screen capturing
+- Launcher with apps, files, calculator results, web search, clipboard history
+  and an emoji picker
+- Ten workspaces, a scratchpad and keyboard-driven window control
+- Replay clips, screen recording and Discord rich presence
+- NetworkManager, PipeWire, BlueZ, UPower, portals and a polkit agent
+- Alacritty, Nautilus, Firefox, GNOME Text Editor, Loupe and Papers
+- JetBrains Mono Nerd Font, the eclipse wallpaper and Cyan1de branding
+- `fastfetch` with the Cyan1de logo and OS name
+
+## Installer
+
+The installer runs on tty1 and is removed from the installed system.
+
+1. **Network.** Ethernet is automatic. Wi-Fi is scanned and joined with
+   `nmcli`. Continue appears when the link is up.
+2. **Disk.** Automatic best-effort partitioning, or a custom layout in
+   `cfdisk`. Automatic uses GPT, a 1 GiB ESP and an ext4 root. Custom lets you
+   pick the EFI, root, optional swap and optional `/home` partitions, choose
+   ext4/btrfs/xfs for root, and enable LUKS on the root partition.
+3. **Account.** Username, full name, hostname and password.
+4. **Review.** Summary of every choice before anything is written.
+5. **Install.** `pacstrap`, target configuration, user, services, bootloader.
+6. **Reboot.** systemd-boot, tty1 autologin, Hyprland.
+
+If GitHub is unreachable but the Arch mirrors work, the desktop configuration
+falls back to the snapshot on the ISO. Installing Arch packages always needs a
+working internet connection.
 
 ## Build
 
-Requirements: `archiso`, `squashfs-tools`, `libisoburn`, `mtools`, `dosfstools`.
+Requirements: `archiso`, `squashfs-tools`, `libisoburn`, `mtools`,
+`dosfstools`.
 
 ```sh
 git clone --recurse-submodules https://github.com/vxperson/cyan1de-linux
@@ -21,65 +83,23 @@ cd cyan1de-linux
 ./build.sh
 ```
 
-The ISO is written to `out/cyan1de-linux-<version>-x86_64.iso` with a sha256
-next to it in the build output. The live image is only a minimal installer
-environment; installation downloads the target packages from the Arch mirrors
-and the desktop configuration from GitHub, so it needs internet.
+The ISO is written to `out/cyan1de-linux-<version>-x86_64.iso`, with a
+`sha256` file next to it. `scripts/stage.sh` copies the installer, overrides
+and desktop assets into the live profile before the ISO is built.
 
-## Installed system
+## Project layout
 
-The live ISO is only a text installer; the following is installed on the
-target:
-
-- Hyprland + Quickshell (topbar, launcher, emoji, notifications, OSD, settings,
-  welcome, wallpaper, glass effects)
-- NetworkManager, PipeWire, BlueZ, UPower, portals, polkit agent
-- Default applications: Alacritty, Nautilus, Firefox, GNOME Text Editor, Loupe,
-  Papers
-- The cyan1de default theme, unified + wrap top bar, and the `eclipse` wallpaper
-- `fastfetch` with the Cyan1de logo and branded OS name
-
-## Live ISO
-
-- Custom terminal installer with language, network, timezone, keyboard, disk,
-  account and review steps, plus a live package/command log
-- Best-effort automatic partitioning or `cfdisk` custom layout with LUKS,
-  alternate filesystems, swap and separate `/home`
-- Live user `live`, autologin on tty1, starts the terminal installer
-
-## Installation
-
-The installer is a netinstall:
-
-1. Connect on the **Network** step (Ethernet is automatic, Wi-Fi is scanned
-   and joined with `nmcli`).
-2. Partition the selected disk. **Automatic (best effort)** uses GPT, a 1 GiB
-   ESP and an ext4 root. **Custom layout** opens `cfdisk` to create the
-   partitions, then lets you select the EFI, root, optional swap and optional
-   `/home` partitions, choose ext4/btrfs/xfs for root, and enable LUKS root
-   encryption.
-3. `pacstrap` the target package set from the Arch mirrors.
-4. Create the user, set locale/timezone/keyboard/hostname, enable
-   NetworkManager and Bluetooth, enable tty1 autologin.
-5. Install systemd-boot and the Cyan1de boot entry.
-6. Fetch the latest desktop configuration from the
-   [cyan1de repository](https://github.com/vxperson/cyan1de), then apply the
-   distro-specific Settings/bootloader pages, top bar, lockscreen and idle
-   overrides from this repository.
-7. Reboot.
-
-If GitHub is unreachable but the Arch mirrors work, the desktop configuration
-falls back to the snapshot bundled on the ISO. The Arch package installation
-itself always requires a working internet connection.
-
-## Live ISO notes
-
-- tty1 autologins and starts the terminal installer. After it exits, a shell
-  remains.
-- The live ISO has no desktop session; the full desktop is installed on the
-  target by the netinstall.
-- Changes made in the live session are not persistent.
-- The terminal installer is removed after installation.
+| Path | Contents |
+| --- | --- |
+| `installer/` | TUI installer and the netinstall backend |
+| `installer/packages.target` | Packages installed on the target |
+| `profile/` | Live ISO profile and live package list |
+| `desktop/` | cyan1de configuration submodule |
+| `defaults/` | Wallpapers, settings and autostart defaults |
+| `overrides/` | Quickshell pages and patches for the installed system |
+| `overrides-live/` | Quickshell patches used in the live session |
+| `scripts/` | Build staging and QEMU helper |
+| `website/` | The static site published to GitHub Pages |
 
 ## Test in QEMU
 
@@ -87,3 +107,24 @@ itself always requires a working internet connection.
 sudo pacman -S qemu-desktop edk2-ovmf
 ./scripts/run-qemu.sh
 ```
+
+## Live ISO notes
+
+- tty1 autologins and starts the terminal installer. A shell remains after it
+  exits.
+- The live session has no desktop and is not persistent.
+- The installer erases the selected disk. There is no dual-boot setup.
+- LUKS encrypts the root partition only. A separate `/home` and swap are not
+  encrypted.
+- Enterprise Wi-Fi (802.1X) is not supported by the installer.
+- The installer is keyboard driven.
+
+## Links
+
+- Website: <https://vxperson.github.io/cyan1de-linux/>
+- Desktop configuration: <https://github.com/vxperson/cyan1de>
+- Issues: <https://github.com/vxperson/cyan1de-linux/issues>
+- Release: <https://github.com/vxperson/cyan1de-linux/releases/tag/v1.0>
+
+Not affiliated with Arch Linux. JetBrains Mono is licensed under the SIL Open
+Font License.
