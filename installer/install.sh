@@ -80,6 +80,10 @@ if isinstance(disk_cfg, dict):
     encrypt = "yes" if disk_cfg.get("encrypt", False) else "no"
     separate_home = "yes" if disk_cfg.get("separateHome", False) else "no"
     home_mib = disk_cfg.get("homeMiB", 0)
+    esp_part = disk_cfg.get("esp", "")
+    root_part = disk_cfg.get("root", "")
+    swap_part = disk_cfg.get("swap", "")
+    home_part = disk_cfg.get("home", "")
 else:
     part_mode = "auto"
     esp_mib = 1024
@@ -88,6 +92,10 @@ else:
     encrypt = "no"
     separate_home = "no"
     home_mib = 0
+    esp_part = ""
+    root_part = ""
+    swap_part = ""
+    home_part = ""
 
 print("USERNAME=" + q(primary.get("username"), "cyan"))
 print("FULLNAME=" + q(primary.get("fullName"), ""))
@@ -104,6 +112,10 @@ print("SWAP_MIB=" + q(swap_mib, "0"))
 print("ENCRYPT=" + q(encrypt, "no"))
 print("SEPARATE_HOME=" + q(separate_home, "no"))
 print("HOME_MIB=" + q(home_mib, "0"))
+print("ESP_PART=" + q(esp_part, ""))
+print("ROOT_PART_CFG=" + q(root_part, ""))
+print("SWAP_PART_CFG=" + q(swap_part, ""))
+print("HOME_PART_CFG=" + q(home_part, ""))
 print("PASSWORD_HASH=" + q(primary.get("passwordHash"), ""))
 print("BOOT_TIMEOUT=" + q(boot.get("timeout"), "3"))
 print("BOOT_EDITOR=" + ("yes" if boot.get("editor", False) else "no"))
@@ -121,13 +133,9 @@ HASH="$PASSWORD_HASH"
 [[ "$LOCALE" =~ ^[A-Za-z_]+\.UTF-8$ ]] || fail "invalid locale: $LOCALE"
 [[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "invalid hostname: $HOSTNAME"
 
-case "$PART_MODE" in auto|custom) ;; *) fail "invalid partitioning mode: $PART_MODE" ;; esac
+case "$PART_MODE" in auto|manual) ;; *) fail "invalid partitioning mode: $PART_MODE" ;; esac
 case "$ROOT_FS" in ext4|btrfs|xfs) ;; *) fail "invalid root filesystem: $ROOT_FS" ;; esac
-[[ "$ESP_MIB" =~ ^[0-9]+$ ]] || fail "invalid EFI partition size"
-[[ "$SWAP_MIB" =~ ^[0-9]+$ ]] || fail "invalid swap size"
-[[ "$HOME_MIB" =~ ^[0-9]+$ ]] || fail "invalid home size"
 case "$ENCRYPT" in yes|no) ;; *) fail "invalid encryption setting" ;; esac
-case "$SEPARATE_HOME" in yes|no) ;; *) fail "invalid /home setting" ;; esac
 LUKS_KEY="/tmp/cyan1de-luks.key"
 
 if [ "$PART_MODE" = auto ]; then
@@ -135,20 +143,35 @@ if [ "$PART_MODE" = auto ]; then
     ROOT_FS=ext4
     SWAP_MIB=0
     ENCRYPT=no
-    SEPARATE_HOME=no
-    HOME_MIB=0
 else
-    [ "$ESP_MIB" -ge 256 ] && [ "$ESP_MIB" -le 4096 ] || fail "EFI partition must be 256-4096 MiB"
-    [ "$SWAP_MIB" -eq 0 ] || [ "$SWAP_MIB" -ge 512 ] || fail "swap must be 0 or at least 512 MiB"
-    if [ "$ENCRYPT" = yes ]; then
-        SEPARATE_HOME=no
-        HOME_MIB=0
-        [ -f "$LUKS_KEY" ] || fail "disk encryption passphrase is missing"
+    [ -n "$ESP_PART" ] || fail "no EFI partition selected"
+    [ -n "$ROOT_PART_CFG" ] || fail "no root partition selected"
+    [ -b "$ESP_PART" ] || fail "not a block device: $ESP_PART"
+    [ -b "$ROOT_PART_CFG" ] || fail "not a block device: $ROOT_PART_CFG"
+    case "$ESP_PART" in "$DISK"*) ;; *) fail "EFI partition is not on $DISK" ;; esac
+    case "$ROOT_PART_CFG" in "$DISK"*) ;; *) fail "root partition is not on $DISK" ;; esac
+    [ "$ESP_PART" != "$ROOT_PART_CFG" ] || fail "EFI and root partitions must differ"
+    if [ -n "$SWAP_PART_CFG" ]; then
+        [ -b "$SWAP_PART_CFG" ] || fail "not a block device: $SWAP_PART_CFG"
+        case "$SWAP_PART_CFG" in "$DISK"*) ;; *) fail "swap partition is not on $DISK" ;; esac
+        [ "$SWAP_PART_CFG" != "$ESP_PART" ] &&
+            [ "$SWAP_PART_CFG" != "$ROOT_PART_CFG" ] ||
+            fail "swap partition overlaps another selection"
     fi
-    if [ "$SEPARATE_HOME" = yes ]; then
-        [ "$HOME_MIB" -ge 2048 ] || fail "/home must be at least 2048 MiB"
-    else
-        HOME_MIB=0
+    if [ -n "$HOME_PART_CFG" ]; then
+        [ -b "$HOME_PART_CFG" ] || fail "not a block device: $HOME_PART_CFG"
+        case "$HOME_PART_CFG" in "$DISK"*) ;; *) fail "/home partition is not on $DISK" ;; esac
+        [ "$HOME_PART_CFG" != "$ESP_PART" ] &&
+            [ "$HOME_PART_CFG" != "$ROOT_PART_CFG" ] &&
+            { [ -z "$SWAP_PART_CFG" ] || [ "$HOME_PART_CFG" != "$SWAP_PART_CFG" ]; } ||
+            fail "/home partition overlaps another selection"
+    fi
+    ESP_BYTES=$(lsblk -bno SIZE "$ESP_PART" 2>/dev/null || echo 0)
+    ROOT_BYTES=$(lsblk -bno SIZE "$ROOT_PART_CFG" 2>/dev/null || echo 0)
+    [ "$ESP_BYTES" -ge $((256 * 1024 * 1024)) ] || fail "EFI partition must be at least 256 MiB"
+    [ "$ROOT_BYTES" -ge $((4096 * 1024 * 1024)) ] || fail "root partition must be at least 4 GiB"
+    if [ "$ENCRYPT" = yes ]; then
+        [ -f "$LUKS_KEY" ] || fail "disk encryption passphrase is missing"
     fi
 fi
 
@@ -178,67 +201,79 @@ for partition in $(lsblk -lnpo NAME "$DISK" | tail -n +2); do
 done
 swapoff -a 2>/dev/null || true
 
-DISK_MIB=$(( $(lsblk -b -dn -o SIZE "$DISK" 2>/dev/null || echo 0) / 1048576 ))
-[ "$DISK_MIB" -ge 6144 ] || fail "the selected disk is too small"
-ROOT_MIB=$((DISK_MIB - ESP_MIB - SWAP_MIB - HOME_MIB))
-[ "$ROOT_MIB" -ge 4096 ] || fail "not enough space left for the root filesystem"
+if [ "$PART_MODE" = auto ]; then
+    DISK_MIB=$(( $(lsblk -b -dn -o SIZE "$DISK" 2>/dev/null || echo 0) / 1048576 ))
+    [ "$DISK_MIB" -ge 6144 ] || fail "the selected disk is too small"
+    ROOT_MIB=$((DISK_MIB - ESP_MIB - SWAP_MIB - HOME_MIB))
+    [ "$ROOT_MIB" -ge 4096 ] || fail "not enough space left for the root filesystem"
 
-step "Partitioning $DISK"
-log "parted -s $DISK mklabel gpt (esp=${ESP_MIB}MiB root=${ROOT_FS} swap=${SWAP_MIB}MiB home=${HOME_MIB}MiB)"
-parted -s "$DISK" mklabel gpt
-START=1
-ESP_END=$((START + ESP_MIB))
-parted -s "$DISK" mkpart ESP fat32 ${START}MiB ${ESP_END}MiB set 1 esp on
-INDEX=1
-if [ "$SWAP_MIB" -gt 0 ]; then
-    INDEX=$((INDEX + 1))
-    SWAP_START=$ESP_END
-    SWAP_END=$((SWAP_START + SWAP_MIB))
-    parted -s "$DISK" mkpart SWAP linux-swap ${SWAP_START}MiB ${SWAP_END}MiB
-    START=$SWAP_END
-fi
-if [ "$SEPARATE_HOME" = yes ]; then
-    ROOT_END=$((DISK_MIB - HOME_MIB))
-    INDEX=$((INDEX + 1))
-    parted -s "$DISK" mkpart ROOT ext4 ${START}MiB ${ROOT_END}MiB
-    INDEX=$((INDEX + 1))
-    parted -s "$DISK" mkpart HOME ext4 ${ROOT_END}MiB 100%
+    step "Partitioning $DISK"
+    log "parted -s $DISK mklabel gpt (esp=${ESP_MIB}MiB root=${ROOT_FS} swap=${SWAP_MIB}MiB home=${HOME_MIB}MiB)"
+    parted -s "$DISK" mklabel gpt
+    START=1
+    ESP_END=$((START + ESP_MIB))
+    parted -s "$DISK" mkpart ESP fat32 ${START}MiB ${ESP_END}MiB set 1 esp on
+    INDEX=1
+    if [ "$SWAP_MIB" -gt 0 ]; then
+        INDEX=$((INDEX + 1))
+        SWAP_START=$ESP_END
+        SWAP_END=$((SWAP_START + SWAP_MIB))
+        parted -s "$DISK" mkpart SWAP linux-swap ${SWAP_START}MiB ${SWAP_END}MiB
+        START=$SWAP_END
+    fi
+    if [ "$SEPARATE_HOME" = yes ]; then
+        ROOT_END=$((DISK_MIB - HOME_MIB))
+        INDEX=$((INDEX + 1))
+        parted -s "$DISK" mkpart ROOT ext4 ${START}MiB ${ROOT_END}MiB
+        INDEX=$((INDEX + 1))
+        parted -s "$DISK" mkpart HOME ext4 ${ROOT_END}MiB 100%
+    else
+        INDEX=$((INDEX + 1))
+        parted -s "$DISK" mkpart ROOT ext4 ${START}MiB 100%
+    fi
+    partprobe "$DISK" 2>/dev/null || true
+    udevadm settle
+
+    mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}')
+    ESP="${PARTS[0]}"
+    IDX=1
+    SWAP_PART=""
+    if [ "$SWAP_MIB" -gt 0 ]; then
+        SWAP_PART="${PARTS[1]}"
+        IDX=2
+    fi
+    ROOT_PART="${PARTS[$IDX]}"
+    IDX=$((IDX + 1))
+    HOME_PART=""
+    if [ "$SEPARATE_HOME" = yes ]; then
+        HOME_PART="${PARTS[$IDX]}"
+    fi
+    [ -n "$ESP" ] || fail "could not create the EFI partition"
+    [ -n "$ROOT_PART" ] || fail "could not create the root partition"
+    if [ -n "$HOME_PART" ]; then
+        [ -n "$HOME_PART" ] || fail "could not create the /home partition"
+    fi
+    log "EFI partition: $ESP"
+    log "Root partition: $ROOT_PART"
+    [ -n "$SWAP_PART" ] && log "Swap partition: $SWAP_PART"
+    [ -n "$HOME_PART" ] && log "Home partition: $HOME_PART"
 else
-    INDEX=$((INDEX + 1))
-    parted -s "$DISK" mkpart ROOT ext4 ${START}MiB 100%
+    ESP="$ESP_PART"
+    ROOT_PART="$ROOT_PART_CFG"
+    SWAP_PART="$SWAP_PART_CFG"
+    HOME_PART="$HOME_PART_CFG"
+    step "Using the custom partition layout"
+    log "EFI partition: $ESP"
+    log "Root partition: $ROOT_PART"
+    [ -n "$SWAP_PART" ] && log "Swap partition: $SWAP_PART"
+    [ -n "$HOME_PART" ] && log "Home partition: $HOME_PART"
 fi
-partprobe "$DISK" 2>/dev/null || true
-udevadm settle
 progress 8
-
-mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}')
-ESP="${PARTS[0]}"
-IDX=1
-SWAP_PART=""
-if [ "$SWAP_MIB" -gt 0 ]; then
-    SWAP_PART="${PARTS[1]}"
-    IDX=2
-fi
-ROOT_PART="${PARTS[$IDX]}"
-IDX=$((IDX + 1))
-HOME_PART=""
-if [ "$SEPARATE_HOME" = yes ]; then
-    HOME_PART="${PARTS[$IDX]}"
-fi
-[ -n "$ESP" ] || fail "could not create the EFI partition"
-[ -n "$ROOT_PART" ] || fail "could not create the root partition"
-if [ "$SEPARATE_HOME" = yes ]; then
-    [ -n "$HOME_PART" ] || fail "could not create the /home partition"
-fi
-log "EFI partition: $ESP"
-log "Root partition: $ROOT_PART"
-[ -n "$SWAP_PART" ] && log "Swap partition: $SWAP_PART"
-[ -n "$HOME_PART" ] && log "Home partition: $HOME_PART"
 
 step "Formatting the target"
 log "mkfs.fat -F32 -n ESP $ESP"
 mkfs.fat -F32 -n ESP "$ESP" >/dev/null
-if [ "$SWAP_MIB" -gt 0 ]; then
+if [ -n "$SWAP_PART" ]; then
     log "mkswap $SWAP_PART"
     mkswap "$SWAP_PART" >/dev/null
     swapon "$SWAP_PART"
@@ -262,7 +297,7 @@ case "$ROOT_FS" in
     btrfs) mkfs.btrfs -f -L cyan1de "$ROOT_DEV" >/dev/null ;;
     xfs) mkfs.xfs -f -L cyan1de "$ROOT_DEV" >/dev/null ;;
 esac
-if [ "$SEPARATE_HOME" = yes ]; then
+if [ -n "$HOME_PART" ]; then
     log "mkfs.$ROOT_FS -L home $HOME_PART"
     case "$ROOT_FS" in
         ext4) mkfs.ext4 -F -L home "$HOME_PART" >/dev/null ;;
@@ -276,7 +311,7 @@ mkdir -p /mnt
 mount "$ROOT_DEV" /mnt
 mkdir -p /mnt/boot
 mount "$ESP" /mnt/boot
-if [ "$SEPARATE_HOME" = yes ]; then
+if [ -n "$HOME_PART" ]; then
     mkdir -p /mnt/home
     mount "$HOME_PART" /mnt/home
 fi

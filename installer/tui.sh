@@ -33,6 +33,10 @@ DISK_SWAP=0
 DISK_ENCRYPT=0
 DISK_HOME=0
 DISK_HOME_SIZE=0
+DISK_ESP_PART=""
+DISK_ROOT_PART=""
+DISK_SWAP_PART=""
+DISK_HOME_PART=""
 LUKS_KEY="/tmp/cyan1de-luks.key"
 username=""
 full_name=""
@@ -238,11 +242,10 @@ draw_summary() {
     [ "$NO_SUMMARY" = 1 ] && return 0
     draw_summary_row "$R_SUM" Language "${language_label:--}" Keyboard "${keyboard_label:--}"
     local disk_desc="$disk"
-    if [ "$DISK_MODE" = custom ]; then
-        disk_desc="$disk ($DISK_FS"
+    if [ "$DISK_MODE" = manual ]; then
+        disk_desc="$disk (manual, $DISK_FS"
         [ "$DISK_ENCRYPT" = 1 ] && disk_desc+=", LUKS"
-        [ "$DISK_SWAP" -gt 0 ] && disk_desc+=", swap"
-        [ "$DISK_HOME" = 1 ] && disk_desc+=", /home"
+        [ -n "$DISK_HOME_PART" ] && disk_desc+=", /home"
         disk_desc+=")"
     fi
     draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "$disk_desc"
@@ -286,8 +289,10 @@ draw_page() {
     clear_screen
     draw_topbar
     draw_sidebar
+    local hint_text
+    hint_text=$(clip "$CURRENT_HINT" $((CONTENT_W - 2)))
     printf '\033[%d;%dH%s%s%s%s' "$R_TITLE" "$MAIN_X" "$B$C" "$CURRENT_TITLE" "$R" "" >&3
-    printf '\033[%d;%dH%s%s%s' "$R_HINT" "$MAIN_X" "$G" "$CURRENT_HINT" "$R" >&3
+    printf '\033[%d;%dH%s%s%s' "$R_HINT" "$MAIN_X" "$G" "$hint_text" "$R" >&3
     draw_summary
     [ -n "$ERROR" ] && draw_error
     draw_footer
@@ -1038,28 +1043,106 @@ live_disk() {
     lsblk -no PKNAME "$source" 2>/dev/null | head -1
 }
 
-disk_custom_layout() {
-    local total value rc pass confirm
-    total=$(( $(lsblk -b -dn -o SIZE "$disk" 2>/dev/null || echo 0) / 1048576 ))
-    if [ "$total" -lt 6144 ]; then
-        ERROR="The selected disk is too small."
+disk_manual_layout() {
+    local part_choice rc esp_bytes root_bytes
+    section 5 "Custom layout" "cfdisk opens full-screen. Create EFI and root partitions."
+    keys back
+    choose "" "Open cfdisk" "Cancel"
+    rc=$?
+    case $rc in
+        130) return 130 ;;
+        2) return 2 ;;
+        1) return 1 ;;
+    esac
+    [ "$MENU_RESULT" = "Open cfdisk" ] || return 1
+
+    printf '\033[?25h' >&3
+    tput cnorm 2>/dev/null || true
+    clear
+    if [ "$(id -u)" -eq 0 ]; then
+        cfdisk "$disk"
+    else
+        sudo -n cfdisk "$disk"
+    fi
+    clear
+    printf '\033[?25l' >&3
+    flush_input
+
+    local -a parts=()
+    mapfile -t parts < <(lsblk -lnpo NAME,TYPE,SIZE,FSTYPE "$disk" 2>/dev/null |
+        awk '$2=="part"{fs=($4==""?"-":$4); print $1" "$3" "fs}')
+    if [ ${#parts[@]} -lt 2 ]; then
+        ERROR="Create at least an EFI partition and a root partition with cfdisk."
         return 1
     fi
 
     while true; do
-        section 5 "EFI partition" "Size of the EFI system partition."
-        keys back confirm form
-        input "EFI size (MiB)" "1024" "$DISK_ESP"
+        section 5 "EFI partition" "Select the EFI system partition."
+        keys back
+        choose "" "${parts[@]}"
         rc=$?
         case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
-        value="$INPUT_RESULT"
-        if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -ge 256 ] && [ "$value" -le 4096 ] &&
-            [ $((value + 4096)) -le "$total" ]; then
-            DISK_ESP=$value
+        DISK_ESP_PART="${MENU_RESULT%% *}"
+        esp_bytes=$(lsblk -bno SIZE "$DISK_ESP_PART" 2>/dev/null || echo 0)
+        if [ "$esp_bytes" -ge $((256 * 1024 * 1024)) ]; then
             break
         fi
-        ERROR="Use 256-4096 MiB, leaving at least 4 GiB for the system."
+        ERROR="The EFI partition must be at least 256 MiB."
     done
+
+    while true; do
+        section 5 "Root partition" "Select the root filesystem partition."
+        keys back
+        local -a root_opts=()
+        for part_choice in "${parts[@]}"; do
+            [ "${part_choice%% *}" = "$DISK_ESP_PART" ] && continue
+            root_opts+=("$part_choice")
+        done
+        choose "" "${root_opts[@]}"
+        rc=$?
+        case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+        DISK_ROOT_PART="${MENU_RESULT%% *}"
+        root_bytes=$(lsblk -bno SIZE "$DISK_ROOT_PART" 2>/dev/null || echo 0)
+        if [ "$root_bytes" -ge $((4096 * 1024 * 1024)) ]; then
+            break
+        fi
+        ERROR="The root partition must be at least 4 GiB."
+    done
+
+    section 5 "Swap partition" "Optional swap partition."
+    keys back
+    local -a swap_opts=("None")
+    for part_choice in "${parts[@]}"; do
+        [ "${part_choice%% *}" = "$DISK_ESP_PART" ] && continue
+        [ "${part_choice%% *}" = "$DISK_ROOT_PART" ] && continue
+        swap_opts+=("$part_choice")
+    done
+    choose "" "${swap_opts[@]}"
+    rc=$?
+    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+    if [ "$MENU_RESULT" = "None" ]; then
+        DISK_SWAP_PART=""
+    else
+        DISK_SWAP_PART="${MENU_RESULT%% *}"
+    fi
+
+    section 5 "Home partition" "Optional separate /home partition."
+    keys back
+    local -a home_opts=("None")
+    for part_choice in "${parts[@]}"; do
+        [ "${part_choice%% *}" = "$DISK_ESP_PART" ] && continue
+        [ "${part_choice%% *}" = "$DISK_ROOT_PART" ] && continue
+        [ -n "$DISK_SWAP_PART" ] && [ "${part_choice%% *}" = "$DISK_SWAP_PART" ] && continue
+        home_opts+=("$part_choice")
+    done
+    choose "" "${home_opts[@]}"
+    rc=$?
+    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+    if [ "$MENU_RESULT" = "None" ]; then
+        DISK_HOME_PART=""
+    else
+        DISK_HOME_PART="${MENU_RESULT%% *}"
+    fi
 
     section 5 "Root filesystem" "Choose the filesystem for /."
     keys back
@@ -1069,29 +1152,13 @@ disk_custom_layout() {
     case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
     DISK_FS="$MENU_RESULT"
 
-    while true; do
-        section 5 "Swap" "Optional swap partition."
-        keys back confirm form
-        input "Swap size (MiB)" "0" "$DISK_SWAP"
-        rc=$?
-        case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
-        value="$INPUT_RESULT"
-        [ -n "$value" ] || value=0
-        if [[ "$value" =~ ^[0-9]+$ ]] &&
-            { [ "$value" -eq 0 ] || [ "$value" -ge 512 ]; } &&
-            [ $((DISK_ESP + value + 4096)) -le "$total" ]; then
-            DISK_SWAP=$value
-            break
-        fi
-        ERROR="Use 0 or at least 512 MiB, leaving at least 4 GiB for the system."
-    done
-
-    section 5 "Encryption" "Encrypt the root filesystem with LUKS."
+    section 5 "Encryption" "Encrypt the root partition with LUKS."
     keys back
     choose "" "No encryption" "LUKS (root)"
     rc=$?
     case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
     if [ "$MENU_RESULT" = "LUKS (root)" ]; then
+        local pass confirm
         while true; do
             section 5 "Encryption" "Set the disk encryption passphrase."
             keys back confirm form
@@ -1104,49 +1171,22 @@ disk_custom_layout() {
             case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
             confirm="$INPUT_RESULT"
             if [ ${#pass} -ge 8 ] && [ "$pass" = "$confirm" ]; then
-                printf '%s' "$pass" > "$LUKS_KEY"
-                chmod 600 "$LUKS_KEY"
-                pass=""
-                confirm=""
-                DISK_ENCRYPT=1
-                DISK_HOME=0
-                DISK_HOME_SIZE=0
-                return 0
-            fi
-            if [ ${#pass} -lt 8 ]; then
+                if printf '%s' "$pass" > "$LUKS_KEY" && chmod 600 "$LUKS_KEY"; then
+                    pass=""
+                    confirm=""
+                    DISK_ENCRYPT=1
+                    break
+                fi
+                ERROR="Could not write the encryption key."
+            elif [ ${#pass} -lt 8 ]; then
                 ERROR="The passphrase must have at least 8 characters."
             else
                 ERROR="The passphrases do not match."
             fi
         done
-    fi
-    DISK_ENCRYPT=0
-    rm -f "$LUKS_KEY" 2>/dev/null || true
-
-    section 5 "Home partition" "Separate /home from the root filesystem."
-    keys back
-    choose "" "No separate /home" "Separate /home"
-    rc=$?
-    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
-    if [ "$MENU_RESULT" = "Separate /home" ]; then
-        while true; do
-            section 5 "Home partition" "Size of the separate /home partition."
-            keys back confirm form
-            input "Home size (MiB)" "20480" "20480"
-            rc=$?
-            case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
-            value="$INPUT_RESULT"
-            if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -ge 2048 ] &&
-                [ $((DISK_ESP + DISK_SWAP + value + 4096)) -le "$total" ]; then
-                DISK_HOME=1
-                DISK_HOME_SIZE=$value
-                break
-            fi
-            ERROR="Use at least 2048 MiB, leaving at least 4 GiB for root."
-        done
     else
-        DISK_HOME=0
-        DISK_HOME_SIZE=0
+        DISK_ENCRYPT=0
+        rm -f "$LUKS_KEY" 2>/dev/null || true
     fi
     return 0
 }
@@ -1181,7 +1221,7 @@ disk_form() {
     while true; do
         section 5 "Disk layout" "Choose how to use $disk."
         keys back
-        choose "" "Automatic (best effort)" "Custom layout"
+        choose "" "Automatic (best effort)" "Custom layout (cfdisk)"
         rc=$?
         case $rc in
             130) FORM_RESULT=2; return ;;
@@ -1198,19 +1238,23 @@ disk_form() {
                 DISK_ENCRYPT=0
                 DISK_HOME=0
                 DISK_HOME_SIZE=0
+                DISK_ESP_PART=""
+                DISK_ROOT_PART=""
+                DISK_SWAP_PART=""
+                DISK_HOME_PART=""
                 rm -f "$LUKS_KEY" 2>/dev/null || true
                 FORM_RESULT=0
                 return
                 ;;
-            "Custom layout")
-                disk_custom_layout
+            "Custom layout (cfdisk)")
+                disk_manual_layout
                 rc=$?
                 case $rc in
                     130) FORM_RESULT=2; return ;;
                     2) FORM_RESULT=3; return ;;
                     1) continue ;;
                 esac
-                DISK_MODE=custom
+                DISK_MODE=manual
                 FORM_RESULT=0
                 return
                 ;;
@@ -1331,13 +1375,14 @@ write_config() {
     python3 - "$CONFIG" "$locale" "$timezone" "$keyboard" "$disk" \
         "$DISK_MODE" "$DISK_ESP" "$DISK_FS" "$DISK_SWAP" "$DISK_ENCRYPT" \
         "$DISK_HOME" "$DISK_HOME_SIZE" \
+        "$DISK_ESP_PART" "$DISK_ROOT_PART" "$DISK_SWAP_PART" "$DISK_HOME_PART" \
         "$username" "$full_name" "$hostname" "$password_hash" <<'PY'
 import json
 import sys
 
 (path, locale, timezone, keyboard, disk, disk_mode, disk_esp, disk_fs,
- disk_swap, disk_encrypt, disk_home, disk_home_size, username, full_name,
- hostname, password_hash) = sys.argv[1:]
+ disk_swap, disk_encrypt, disk_home, disk_home_size, esp_part, root_part,
+ swap_part, home_part, username, full_name, hostname, password_hash) = sys.argv[1:]
 
 data = {
     "disk": {
@@ -1349,6 +1394,10 @@ data = {
         "encrypt": bool(int(disk_encrypt)),
         "separateHome": bool(int(disk_home)),
         "homeMiB": int(disk_home_size),
+        "esp": esp_part,
+        "root": root_part,
+        "swap": swap_part,
+        "home": home_part,
     },
     "language": {
         "locale": locale,
