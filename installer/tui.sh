@@ -2,7 +2,7 @@
 # Cyan1de Linux terminal installer.
 #
 # A linear gum wizard. Each step is a single screen: pick a value and the
-# installer advances. Esc goes back, Ctrl-C quits. The account step collects
+# installer advances and Esc goes back. The account step collects
 # the user details and the review step starts the install backend.
 set -u
 export TERM="${TERM:-linux}"
@@ -49,17 +49,25 @@ INK=0
 
 COLS=$(tput cols 2>/dev/null || echo 80)
 ROWS=$(tput lines 2>/dev/null || echo 25)
-UI_WIDTH=62
-[ "$COLS" -lt 70 ] && UI_WIDTH=$((COLS - 6))
-[ "$UI_WIDTH" -lt 30 ] && UI_WIDTH=30
+UI_WIDTH=73
+[ "$COLS" -lt 79 ] && UI_WIDTH=$((COLS - 6))
+[ "$UI_WIDTH" -lt 41 ] && UI_WIDTH=41
+[ $((UI_WIDTH % 2)) -eq 0 ] && UI_WIDTH=$((UI_WIDTH - 1))
 PAD=$(( (COLS - UI_WIDTH) / 2 ))
 [ "$PAD" -lt 0 ] && PAD=0
 CONTENT_PAD=$((PAD + 2))
+# gum pads list lines with tabs, so snap the content column to a tab stop.
+CONTENT_PAD=$(( ((CONTENT_PAD + 7) / 8) * 8 ))
+CELL=$(( (UI_WIDTH - 3) / 2 ))
+VALUE_W=$((CELL - 11))
+[ "$VALUE_W" -lt 6 ] && VALUE_W=6
 TOP=$(( (ROWS - 36) / 2 ))
 [ "$TOP" -lt 1 ] && TOP=1
+HEADER_PAD="1 4"
 if [ "$ROWS" -lt 34 ]; then
     TOP=0
-    GUM_CHOOSE_HEIGHT=$((ROWS - 18))
+    HEADER_PAD="0 4"
+    GUM_CHOOSE_HEIGHT=$((ROWS - 19))
     [ "$GUM_CHOOSE_HEIGHT" -lt 5 ] && GUM_CHOOSE_HEIGHT=5
     GUM_FILTER_HEIGHT=$GUM_CHOOSE_HEIGHT
 fi
@@ -72,7 +80,7 @@ trap 'cancel' INT
 header() {
     clear
     gum style --border normal --border-foreground "$ACCENT" \
-        --foreground "$ACCENT" --bold --padding "1 4" --margin "$TOP $PAD 1 $PAD" \
+        --foreground "$ACCENT" --bold --padding "$HEADER_PAD" --margin "$TOP $PAD 1 $PAD" \
         --width "$UI_WIDTH" --align center "Cyan1de Linux"
 }
 
@@ -85,35 +93,56 @@ clip() {
     fi
 }
 
-summary() {
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "Language  $(clip "${language_label:--}" 22)    Keyboard  $(clip "${keyboard_label:--}" 14)"
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "Timezone  $(clip "${timezone_label:--}" 22)    Disk  $(clip "${disk:--}" 15)"
-    gum style --foreground "$MUTED" --margin "0 $PAD" \
-        "User  $(clip "${username:--}" 16)    Host  $(clip "${hostname:-cyan1de}" 20)"
+bar() {
+    local count="$1" text=""
+    while [ "$count" -gt 0 ]; do
+        text+="─"
+        count=$((count - 1))
+    done
+    printf '%s' "$text"
+}
+
+summary_row() {
+    local c1 c2 n1 n2
+    c1=" $(printf '%-9s' "$1") $(clip "$2" "$VALUE_W")"
+    c2=" $(printf '%-9s' "$3") $(clip "$4" "$VALUE_W")"
+    n1=$((CELL - ${#c1}))
+    n2=$((CELL - ${#c2}))
+    [ "$n1" -lt 0 ] && n1=0
+    [ "$n2" -lt 0 ] && n2=0
+    printf '%*s│%s%*s│%s%*s│\n' "$PAD" "" "$c1" "$n1" "" "$c2" "$n2" ""
+}
+
+summary_table() {
+    local edge
+    edge=$(bar "$CELL")
+    printf '%*s┌%s┬%s┐\n' "$PAD" "" "$edge" "$edge"
+    summary_row Language "${language_label:--}" Keyboard "${keyboard_label:--}"
+    summary_row Timezone "${timezone_label:--}" Disk "${disk:--}"
+    summary_row User "${username:--}" Host "${hostname:-cyan1de}"
+    printf '%*s└%s┴%s┘\n' "$PAD" "" "$edge" "$edge"
 }
 
 section() {
-    local number="$1" title="$2" hint="${3:-}"
+    local number="$1" title="$2" hint="${3:-}" mode="${4:-}"
     header
     gum style --foreground "$ACCENT" --bold --margin "1 $PAD" \
         "$number/$TOTAL_STEPS  $title"
     [ -n "$hint" ] && gum style --foreground "$MUTED" --margin "0 $PAD" "$hint"
     echo
-    summary
+    [ "$mode" = "plain" ] || summary_table
     echo
 }
 
 keys() {
-    local back="$1" action="${2:-select}" layout="${3:-list}"
+    local escape="$1" action="${2:-select}" layout="${3:-list}"
     printf '%*s' "$CONTENT_PAD" ""
-    if [ "$layout" != "form" ]; then
-        printf '\033[36m↑/↓\033[0m move    '
-    fi
-    printf '\033[36mEnter\033[0m %s    \033[36mEsc\033[0m %s    \033[36mCtrl-C\033[0m quit\n' \
-        "$action" "$back"
-    [ "$layout" = "form" ] && echo
+    case "$layout" in
+        list) printf '\033[36m↑/↓\033[0m move    ' ;;
+        search) printf '\033[36mType\033[0m to search    ' ;;
+    esac
+    printf '\033[36mEnter\033[0m %s    \033[36mEsc\033[0m %s\n' "$action" "$escape"
+    echo
     return 0
 }
 
@@ -143,7 +172,7 @@ choose() {
         --selected.background "$ACCENT" --cursor-prefix "› "
         --selected-prefix "* " --unselected-prefix "  "
         --padding "0 0 0 $CONTENT_PAD")
-    [ -n "$header" ] && args+=(--header "$header")
+    args+=(--header "$header")
     [ -n "$CHOOSE_SELECTED" ] && args+=(--selected "$CHOOSE_SELECTED")
     gum choose "${args[@]}" "$@"
 }
@@ -172,10 +201,10 @@ rule() {
 
 language_form() {
     section 1 "Language" "Choose the language for the installed system."
-    keys quit
+    keys cancel
     local choice rc
     CHOOSE_SELECTED="$language_label"
-    choice=$(choose " " \
+    choice=$(choose "" \
         "English (United States)" \
         "English (United Kingdom)" \
         "Deutsch (Deutschland)" \
@@ -214,68 +243,25 @@ language_form() {
     FORM_RESULT=0
 }
 
-COMMON_TIMEZONES=(
-    "UTC"
-    "Europe/London"
-    "Europe/Berlin"
-    "Europe/Paris"
-    "Europe/Madrid"
-    "Europe/Rome"
-    "Europe/Warsaw"
-    "Europe/Istanbul"
-    "America/New_York"
-    "America/Chicago"
-    "America/Denver"
-    "America/Los_Angeles"
-    "America/Sao_Paulo"
-    "Asia/Tokyo"
-    "Asia/Shanghai"
-    "Asia/Kolkata"
-    "Australia/Sydney"
-)
-
 timezone_form() {
-    local choice rc options zone known
-    while true; do
-        section 2 "Timezone" "Set the clock. Choose Other to search every timezone."
-        keys back
-
-        options=("${COMMON_TIMEZONES[@]}")
-        if [ -n "$timezone" ]; then
-            known=0
-            for zone in "${COMMON_TIMEZONES[@]}"; do
-                [ "$zone" = "$timezone" ] && known=1 && break
-            done
-            [ "$known" -eq 0 ] && options=("$timezone" "${options[@]}")
-        fi
-        options+=("Other (search all timezones)")
-
-        CHOOSE_SELECTED="$timezone"
-        choice=$(choose " " "${options[@]}")
-        rc=$?
-        CHOOSE_SELECTED=""
-        if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-        if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
-
-        if [ "$choice" = "Other (search all timezones)" ]; then
-            choice=$(timedatectl list-timezones 2>/dev/null |
-                gum filter --header "Search timezones" --height 12 \
-                    --placeholder "Type to search, e.g. Europe/Berlin" \
-                    --padding "0 0 0 $CONTENT_PAD" \
-                    --header.foreground "$ACCENT" --match.foreground "$ACCENT" \
-                    --prompt.foreground "$ACCENT")
-            rc=$?
-            if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
-            # Esc in the search returns to the timezone list.
-            [ "$rc" -ne 0 ] && continue
-            [ -n "$choice" ] || continue
-        fi
-
-        timezone="$choice"
-        timezone_label="$choice"
-        FORM_RESULT=0
-        return
-    done
+    section 2 "Timezone" "Type to search, or press Enter to keep the current zone."
+    keys back select search
+    local current choice rc list
+    current=${timezone:-$(timedatectl show -p Timezone --value 2>/dev/null)}
+    [ -n "$current" ] || current="UTC"
+    list=$(printf '%s\n' "$current"
+        timedatectl list-timezones 2>/dev/null | grep -vxF "$current")
+    choice=$(printf '%s\n' "$list" | gum filter \
+        --height "${GUM_FILTER_HEIGHT:-12}" \
+        --placeholder "Search timezones, e.g. Europe/Berlin" \
+        --padding "0 0 0 $CONTENT_PAD" \
+        --match.foreground "$ACCENT" --prompt.foreground "$ACCENT")
+    rc=$?
+    if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
+    if [ "$rc" -ne 0 ] || [ -z "$choice" ]; then FORM_RESULT=1; return; fi
+    timezone="$choice"
+    timezone_label="$choice"
+    FORM_RESULT=0
 }
 
 keyboard_form() {
@@ -283,7 +269,7 @@ keyboard_form() {
     keys back
     local choice rc
     CHOOSE_SELECTED="$keyboard_label"
-    choice=$(choose " " \
+    choice=$(choose "" \
         "English (US)" \
         "English (UK)" \
         "German" \
@@ -356,7 +342,7 @@ disk_form() {
 
     [ ${#options[@]} -gt 0 ] || fail "No installable disks found."
     CHOOSE_SELECTED="$disk_line"
-    choice=$(choose " " "${options[@]}")
+    choice=$(choose "" "${options[@]}")
     rc=$?
     CHOOSE_SELECTED=""
     if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
@@ -451,12 +437,12 @@ review_table() {
 }
 
 review_form() {
-    section 6 "Review" "Check the choices before writing to disk."
+    section 6 "Review" "Check the choices before writing to disk." plain
     review_table
     keys back
     local action rc
     CHOOSE_SELECTED=""
-    action=$(choose " " "Install Cyan1de" "←  Back" "Cancel")
+    action=$(choose "" "Install Cyan1de" "←  Back" "Cancel")
     rc=$?
     if [ "$rc" -eq 130 ]; then FORM_RESULT=2; return; fi
     if [ "$rc" -ne 0 ] || [ -z "$action" ]; then FORM_RESULT=1; return; fi
@@ -580,7 +566,7 @@ install_system() {
         "Cyan1de Linux is installed on $disk. Reboot to start it."
     local action
     CHOOSE_SELECTED=""
-    action=$(choose " " "Reboot now" "Close") || cancel
+    action=$(choose "" "Reboot now" "Close") || cancel
     if [ "$action" = "Reboot now" ]; then
         sudo -n systemctl reboot
     else
