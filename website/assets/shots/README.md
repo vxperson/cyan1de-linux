@@ -1,30 +1,19 @@
-# Screenshot slots
+# Screenshots
 
-Drop the distro screenshots into this folder using the exact filenames below.
-The site swaps the CSS placeholder for the real image automatically when the
-file exists. All shots should be PNG.
-
-General capture settings:
-
-- Dark theme, eclipse wallpaper.
-- Liquid glass **on** unless the shot says otherwise.
-- Hide the cursor, personal notifications and any window that is not part of the shot.
-- 16:9 frame, clean top bar visible.
-- Save as PNG at a reasonable resolution (1920×1080 or higher).
+Current desktop shots live in this folder. All are 1920×1080 PNGs taken on
+the installed desktop with the dark theme, the eclipse wallpaper and liquid
+glass on.
 
 | File | Shot |
 |---|---|
-| `desktop.png` | Full desktop: unified top bar, eclipse wallpaper, Alacritty with fastfetch and Nautilus tiled. Glass on. |
-| `launcher.png` | Launcher open from the top bar, search field and a few app results visible. Glass on. |
-| `settings-appearance.png` | Settings → Appearance: theme, accent, wallpaper and bar controls. Glass on. |
-| `settings-effects.png` | Settings → Effects: the QUICKSHELL GLASS block, Liquid glass toggle, strength, blur and tint. |
-| `notifications.png` | Calendar/notification popup with one notification, and the volume or brightness OSD visible. Glass on. |
-| `tiling.png` | Four tiled windows showing the gradient borders, 5 px rounding and 5 px gaps. |
-| `lockscreen.png` | Lock screen over the eclipse wallpaper with the clock and avatar. |
-| `solid-ui.png` | Same Settings page as `settings-appearance.png`, but Liquid glass **off**. |
-| `installer-network.png` | TUI installer, Network step, Wi-Fi connected, 2×3 choices table visible. |
-| `installer-disk.png` | TUI installer, Disk layout menu with Automatic (best effort) and Custom layout (cfdisk). |
-| `fastfetch.png` | Alacritty running fastfetch with the Cyan1de logo and the OS line. |
+| `desktop.png` | Alacritty running fastfetch beside Nautilus, bar on top. |
+| `launcher.png` | Launcher over the wallpaper, query `fi`, app results visible. |
+| `settings-appearance.png` | Settings → Appearance: theme, accent, surfaces and panel height. |
+| `settings-effects.png` | Settings → Effects: the Quickshell Glass block. |
+| `notifications.png` | Clock and calendar popup with the volume OSD. |
+| `tiling.png` | Four tiled terminal windows with gaps and gradient borders. |
+| `fastfetch.png` | Alacritty running the Cyan1de fastfetch config. |
 
-The captions on the website contain the same descriptions; use those if you
-prefer reading them in context.
+The installer and lock screen shots are not part of the gallery yet. A solid
+UI shot is also missing; the current file shows the Effects page with glass
+still enabled.
