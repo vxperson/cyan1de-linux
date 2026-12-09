@@ -1,6 +1,6 @@
 # Cyan1de Linux
 
-An Arch-based live desktop built from the [cyan1de](https://github.com/lnxperson/cyan1de)
+An Arch-based live desktop built from the [cyan1de](https://github.com/vxperson/cyan1de)
 configuration. The desktop configuration is a git submodule at `desktop/`, so the
 ISO can be pinned to a known-good config commit.
 
@@ -13,7 +13,7 @@ are removed from the installed system.
 Requirements: `archiso`, `squashfs-tools`, `libisoburn`, `mtools`, `dosfstools`.
 
 ```sh
-git clone --recurse-submodules https://github.com/lnxperson/cyan1de-linux
+git clone --recurse-submodules https://github.com/vxperson/cyan1de-linux
 cd cyan1de-linux
 ./build.sh
 ```
@@ -36,7 +36,7 @@ repositories; the resulting image is fully offline.
 - Live user `live`, autologin on tty1, starts the terminal installer
 
 The installer pulls the latest desktop configuration from the
-[cyan1de repository](https://github.com/lnxperson/cyan1de) during installation.
+[cyan1de repository](https://github.com/vxperson/cyan1de) during installation.
 If the network is unavailable it falls back to the configuration bundled on
 the ISO.
 

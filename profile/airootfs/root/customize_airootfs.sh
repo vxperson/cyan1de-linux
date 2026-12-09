@@ -16,10 +16,10 @@ ID=cyan1de
 ID_LIKE=arch
 BUILD_ID=rolling
 ANSI_COLOR="38;2;124;199;245"
-HOME_URL="https://github.com/lnxperson/cyan1de-linux"
-DOCUMENTATION_URL="https://github.com/lnxperson/cyan1de"
-SUPPORT_URL="https://github.com/lnxperson/cyan1de-linux/issues"
-BUG_REPORT_URL="https://github.com/lnxperson/cyan1de-linux/issues"
+HOME_URL="https://github.com/vxperson/cyan1de-linux"
+DOCUMENTATION_URL="https://github.com/vxperson/cyan1de"
+SUPPORT_URL="https://github.com/vxperson/cyan1de-linux/issues"
+BUG_REPORT_URL="https://github.com/vxperson/cyan1de-linux/issues"
 BRAND
 cat > /etc/issue <<'BRAND'
 Welcome to Cyan1de Linux \r (\l)

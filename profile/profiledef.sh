@@ -3,7 +3,7 @@
 
 iso_name="cyan1de-linux"
 iso_label="CYAN1DE_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-iso_publisher="Cyan1de Linux <https://github.com/lnxperson/cyan1de-linux>"
+iso_publisher="Cyan1de Linux <https://github.com/vxperson/cyan1de-linux>"
 iso_application="Cyan1de Linux live desktop"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"

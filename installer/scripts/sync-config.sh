@@ -48,14 +48,14 @@ log "fetching the latest cyan1de config"
 if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     if curl --fail --location --silent --show-error --max-time 30 \
         --output "$TMP/cyan1de.tar.gz" \
-        "https://github.com/lnxperson/cyan1de/archive/refs/heads/main.tar.gz"; then
+        "https://github.com/vxperson/cyan1de/archive/refs/heads/main.tar.gz"; then
         mkdir -p "$TMP/src"
         if tar -xzf "$TMP/cyan1de.tar.gz" -C "$TMP/src" --strip-components=1 2>/dev/null; then
             if [ -d "$TMP/src/config/quickshell" ] && [ -d "$TMP/src/config/hypr" ]; then
                 rsync -a --delete "$TMP/src/config/quickshell/" "$CONFIG/quickshell/"
                 rsync -a --delete "$TMP/src/config/hypr/" "$CONFIG/hypr/"
                 PULLED=1
-                log "using the latest config from github.com/lnxperson/cyan1de"
+                log "using the latest config from github.com/vxperson/cyan1de"
             fi
         fi
     fi
