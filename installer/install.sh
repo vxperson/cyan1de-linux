@@ -118,6 +118,7 @@ done
 swapoff -a 2>/dev/null || true
 
 step "Partitioning $DISK"
+log "parted -s $DISK mklabel gpt mkpart ESP fat32 1MiB 1025MiB mkpart ROOT ext4 1025MiB 100%"
 parted -s "$DISK" mklabel gpt \
     mkpart ESP fat32 1MiB 1025MiB set 1 esp on \
     mkpart ROOT ext4 1025MiB 100%
@@ -133,6 +134,8 @@ log "EFI partition: $ESP"
 log "Root partition: $ROOT"
 
 step "Formatting $ESP and $ROOT"
+log "mkfs.fat -F32 -n ESP $ESP"
+log "mkfs.ext4 -F -L cyan1de $ROOT"
 mkfs.fat -F32 -n ESP "$ESP" >/dev/null
 mkfs.ext4 -F -L cyan1de "$ROOT" >/dev/null
 progress 14
@@ -149,6 +152,7 @@ ROOT_UUID="$(blkid -s UUID -o value "$ROOT")"
 # Copy the live system
 # ---------------------------------------------------------------------------
 step "Copying the live system"
+log "rsync -aHAX --numeric-ids / /mnt/"
 rsync -aHAX --numeric-ids \
     --exclude=/proc/* \
     --exclude=/sys/* \
@@ -169,6 +173,7 @@ rsync -aHAX --numeric-ids \
 progress 45
 
 step "Writing fstab"
+log "genfstab -U /mnt > /mnt/etc/fstab"
 genfstab -U /mnt > /mnt/etc/fstab
 
 # The live ISO keeps its kernel on the ISO, not in the squashfs.
@@ -187,6 +192,7 @@ progress 50
 # Accounts and home directory
 # ---------------------------------------------------------------------------
 step "Creating $USERNAME"
+log "useradd -m -G $GROUPS -s /bin/bash $USERNAME"
 userdel -R /mnt live 2>/dev/null || true
 useradd -R /mnt -u 1000 -m -G "$GROUPS" -s /bin/bash -c "$FULLNAME" \
     -p "$HASH" "$USERNAME"
@@ -222,6 +228,7 @@ printf '# Managed by NetworkManager\n' > /mnt/etc/resolv.conf
 printf '%s\n' "$HOSTNAME" > /mnt/etc/hostname
 
 step "Finalizing the system"
+log "arch-chroot /mnt (locale, timezone, keyboard, services, bootloader)"
 arch-chroot /mnt /bin/bash -s <<CHROOT
 set -euo pipefail
 
@@ -281,6 +288,7 @@ AUTOLOGIN_USER=""
 [ "$AUTOLOGIN" = "yes" ] && AUTOLOGIN_USER="$USERNAME"
 
 step "Pulling the latest Cyan1de configuration"
+log "sync-config.sh /mnt $USERNAME"
 progress 65
 if ! /usr/local/lib/cyan1de/sync-config.sh /mnt "$USERNAME" "$AUTOLOGIN_USER" 2>&1 \
     | while IFS= read -r line; do log "$line"; done; then

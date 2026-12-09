@@ -63,10 +63,9 @@ VALUE_W=$((CELL - 11))
 [ "$VALUE_W" -lt 6 ] && VALUE_W=6
 TOP=$(( (ROWS - 36) / 2 ))
 [ "$TOP" -lt 1 ] && TOP=1
-HEADER_PAD="1 4"
+HEADER_PAD="0 4"
 if [ "$ROWS" -lt 34 ]; then
     TOP=0
-    HEADER_PAD="0 4"
     GUM_CHOOSE_HEIGHT=$((ROWS - 19))
     [ "$GUM_CHOOSE_HEIGHT" -lt 5 ] && GUM_CHOOSE_HEIGHT=5
     GUM_FILTER_HEIGHT=$GUM_CHOOSE_HEIGHT
@@ -515,17 +514,55 @@ draw_progress() {
         "$CONTENT_PAD" "" "$bar" "" "$pct" "$label"
 }
 
-install_system() {
-    write_config || fail "Could not write the installer configuration."
+draw_log_box() {
+    local -a lines=()
+    local height=6
+    mapfile -t lines < <(grep -E '^(STEP|LOG|ERROR) ' "$LOG" 2>/dev/null |
+        tail -n "$height" | tr -d '\r' | sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g')
+    local inner=$((UI_WIDTH - 2))
+    local edge fill content n i text prefix
+    edge=$(bar "$inner")
+    fill=$(bar $((inner - 6)))
+    printf '%*s\033[36m┌─ Log %s┐\033[0m\n' "$PAD" "" "$fill"
+    for ((i = 0; i < height; i++)); do
+        text="${lines[$i]:-}"
+        prefix=""
+        if [ -n "$text" ]; then
+            case "$text" in
+                "STEP "*) prefix="» "; text=${text#STEP } ;;
+                "LOG "*) prefix="  "; text=${text#LOG } ;;
+                "ERROR "*) prefix="! "; text=${text#ERROR } ;;
+            esac
+        fi
+        content=" $prefix$text"
+        if [ ${#content} -gt "$inner" ]; then
+            content="${content:0:$((inner - 3))}..."
+        fi
+        n=$((inner - ${#content}))
+        [ "$n" -lt 0 ] && n=0
+        printf '%*s\033[36m│\033[0m%s%*s\033[36m│\033[0m\n' "$PAD" "" "$content" "$n" ""
+    done
+    printf '%*s\033[36m└%s┘\033[0m\n' "$PAD" "" "$edge"
+}
 
+render_install() {
+    local pct=$1 label=$2
     header
     gum style --foreground "$ACCENT" --bold --margin "1 $PAD" "Installing Cyan1de Linux"
     gum style --foreground "$MUTED" --margin "0 $PAD" \
         "$language_label · $timezone · $keyboard_label"
     gum style --foreground "$MUTED" --margin "0 $PAD" \
         "Erasing $disk · user $username · host $hostname"
-    gum style --foreground "$MUTED" --margin "0 $PAD" "Log: $LOG"
     echo
+    draw_log_box
+    echo
+    draw_progress "$pct" "$label"
+    echo
+}
+
+install_system() {
+    write_config || fail "Could not write the installer configuration."
+
     printf '\033[?25l'
     : >"$LOG"
 
@@ -535,22 +572,29 @@ install_system() {
         sudo -n "$BACKEND" --disk "$disk" --config "$CONFIG" >"$LOG" 2>&1 &
     fi
     local pid=$!
-    local pct=0 label="Starting" value
+    local pct=0 label="Starting" value last="" last_second=""
+    render_install "$pct" "$label"
 
     while kill -0 "$pid" 2>/dev/null; do
         value=$(grep '^PROGRESS ' "$LOG" 2>/dev/null | tail -n1 | awk '{print $2}')
         [ -n "$value" ] && pct="$value"
         value=$(grep '^STEP ' "$LOG" 2>/dev/null | tail -n1 | cut -d' ' -f2-)
         [ -n "$value" ] && label="$value"
-        draw_progress "$pct" "$label"
+        value=$(grep -E '^(STEP|LOG|ERROR) ' "$LOG" 2>/dev/null | tail -n 6 | tr -d '\r')
+        value="$pct|$label|$value"
+        if [ "$value" != "$last" ] && [ "$SECONDS" != "$last_second" ]; then
+            render_install "$pct" "$label"
+            last="$value"
+            last_second="$SECONDS"
+        fi
         sleep 0.25
     done
     wait "$pid"
     local status=$?
-    draw_progress 100 "Finished"
-    printf '\n\n\033[?25h'
+    printf '\033[?25h'
 
     if [ "$status" -ne 0 ] || grep -q '^ERROR ' "$LOG" 2>/dev/null; then
+        render_install "$pct" "Failed"
         gum style --foreground 1 --margin "0 $PAD" "Installation failed."
         local error
         error=$(grep '^ERROR ' "$LOG" 2>/dev/null | tail -n1 | cut -d' ' -f2-)
@@ -560,16 +604,24 @@ install_system() {
         exit 1
     fi
 
-    echo
-    gum style --foreground 2 --bold --margin "0 $PAD" "Installation complete"
+    clear
+    header
+    gum style --foreground 2 --bold --margin "1 $PAD" "Installation complete"
     gum style --foreground "$MUTED" --margin "0 $PAD" \
         "Cyan1de Linux is installed on $disk. Reboot to start it."
-    local action
+    echo
     CHOOSE_SELECTED=""
-    action=$(choose "" "Reboot now" "Close") || cancel
-    if [ "$action" = "Reboot now" ]; then
-        sudo -n systemctl reboot
+    local action
+    action=$(choose "" "Reboot") || exit 0
+    [ "$action" = "Reboot" ] || exit 0
+    if [ -d /run/archiso ] || [ -f /etc/cyan1de/live-installer ]; then
+        if [ "$(id -u)" -eq 0 ]; then
+            systemctl reboot
+        else
+            sudo -n systemctl reboot
+        fi
     else
+        gum style --foreground 1 --margin "0 $PAD" "Preview mode: reboot skipped."
         read -r -p "Press Enter to close..." _ 2>/dev/null || true
     fi
 }
