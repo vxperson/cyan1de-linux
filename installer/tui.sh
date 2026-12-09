@@ -33,6 +33,9 @@ hostname_input=""
 password_hash=""
 CHOOSE_SELECTED=""
 MENU_SELECTED=""
+MENU_RESULT=""
+INPUT_RESULT=""
+SEARCH_RESULT=""
 FORM_RESULT=0
 
 CURRENT_NUMBER=1
@@ -863,8 +866,12 @@ user_form() {
     while true; do
         input "Username" "e.g. cyan" "$username"
         rc=$?
-        value="$INPUT_RESULT"
-        case $rc in 130) FORM_RESULT=2; return ;; 2) FORM_RESULT=3; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        case $rc in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            0) value="$INPUT_RESULT" ;;
+            *) FORM_RESULT=1; return ;;
+        esac
         if [ -z "$value" ]; then
             ERROR="A username is required."
             continue
@@ -879,15 +886,23 @@ user_form() {
 
     input "Full name" "Optional" "$full_name"
     rc=$?
-    value="$INPUT_RESULT"
-    case $rc in 130) FORM_RESULT=2; return ;; 2) FORM_RESULT=3; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+    case $rc in
+        130) FORM_RESULT=2; return ;;
+        2) FORM_RESULT=3; return ;;
+        0) value="$INPUT_RESULT" ;;
+        *) FORM_RESULT=1; return ;;
+    esac
     full_name="$value"
 
     while true; do
         input "Hostname" "cyan1de" "$hostname_input"
         rc=$?
-        value="$INPUT_RESULT"
-        case $rc in 130) FORM_RESULT=2; return ;; 2) FORM_RESULT=3; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        case $rc in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            0) value="$INPUT_RESULT" ;;
+            *) FORM_RESULT=1; return ;;
+        esac
         hostname_input="$value"
         hostname=${value:-cyan1de}
         if [[ "$hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
@@ -900,16 +915,24 @@ user_form() {
         local password password_confirm
         password_input "Password"
         rc=$?
-        password="$INPUT_RESULT"
-        case $rc in 130) FORM_RESULT=2; return ;; 2) FORM_RESULT=3; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        case $rc in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            0) password="$INPUT_RESULT" ;;
+            *) FORM_RESULT=1; return ;;
+        esac
         if [ ${#password} -lt 6 ]; then
             ERROR="Password must be at least 6 characters."
             continue
         fi
         password_input "Confirm password"
         rc=$?
-        password_confirm="$INPUT_RESULT"
-        case $rc in 130) FORM_RESULT=2; return ;; 2) FORM_RESULT=3; return ;; 0) ;; *) FORM_RESULT=1; return ;; esac
+        case $rc in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            0) password_confirm="$INPUT_RESULT" ;;
+            *) FORM_RESULT=1; return ;;
+        esac
         if [ "$password" != "$password_confirm" ]; then
             ERROR="Passwords do not match."
             continue
