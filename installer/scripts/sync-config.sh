@@ -11,7 +11,8 @@ FULLNAME="${4:-}"
 
 HOME_DIR="$ROOT/home/$USER_NAME"
 CONFIG="$HOME_DIR/.config"
-CLEAN="$ROOT/usr/share/cyan1de/clean-config"
+STAGE="${CYAN1DE_STAGE:-/usr/share/cyan1de}"
+CLEAN="$STAGE/clean-config"
 FAILED=0
 
 log() { printf 'cyan1de-config: %s\n' "$*"; }
@@ -68,8 +69,8 @@ if [ "$PULLED" -eq 0 ]; then
 fi
 
 # Distro-only settings pages, translations and top bar overrides.
-if [ -d "$ROOT/usr/share/cyan1de/overrides/quickshell" ]; then
-    rsync -a "$ROOT/usr/share/cyan1de/overrides/quickshell/" "$CONFIG/quickshell/"
+if [ -d "$STAGE/overrides/quickshell" ]; then
+    rsync -a "$STAGE/overrides/quickshell/" "$CONFIG/quickshell/"
 fi
 
 # Match the Hyprland input layout to the keyboard chosen in the installer.
@@ -88,18 +89,18 @@ except Exception:
 PY
 
 # The live ISO has a no-op lock; installed systems get the real lockscreen.
-if [ -d "$ROOT/usr/share/cyan1de/full-config/lockscreen" ]; then
+if [ -d "$STAGE/full-config/lockscreen" ]; then
     rm -rf "$CONFIG/quickshell/lockscreen"
-    cp -a "$ROOT/usr/share/cyan1de/full-config/lockscreen" "$CONFIG/quickshell/lockscreen"
+    cp -a "$STAGE/full-config/lockscreen" "$CONFIG/quickshell/lockscreen"
 fi
 for item in hypridle.conf keybindings.lua autostart.lua; do
-    [ -f "$ROOT/usr/share/cyan1de/full-config/$item" ] || continue
+    [ -f "$STAGE/full-config/$item" ] || continue
     case "$item" in
         hypridle.conf) dest="$CONFIG/hypr/hypridle.conf" ;;
         keybindings.lua) dest="$CONFIG/hypr/hyprland/keybindings.lua" ;;
         autostart.lua) dest="$CONFIG/hypr/hyprland/autostart.lua" ;;
     esac
-    install -Dm0644 "$ROOT/usr/share/cyan1de/full-config/$item" "$dest"
+    install -Dm0644 "$STAGE/full-config/$item" "$dest"
 done
 
 # Install our fastfetch configuration for this user as well. The global

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Cyan1de Linux installer backend.
 #
-# Copies the running live system onto a selected disk, creates the configured
-# account, pulls the latest desktop config, regenerates the initramfs and
-# installs systemd-boot. It is driven by the Quickshell installer UI and a
-# generated JSON file.
+# Partitions the selected disk, installs a fresh Arch system from the network,
+# creates the configured account, pulls the latest desktop config, regenerates
+# the initramfs and installs systemd-boot. It is driven by the Cyan1de TUI and
+# a generated JSON file.
 #
 # Output is line oriented so the UI can render it:
 #   PROGRESS <0-100>
@@ -39,6 +39,12 @@ done
 command -v rsync >/dev/null || fail "rsync is missing"
 command -v genfstab >/dev/null || fail "arch-install-scripts is missing"
 command -v parted >/dev/null || fail "parted is missing"
+command -v pacstrap >/dev/null || fail "arch-install-scripts is missing"
+PACKAGES="/usr/share/cyan1de/packages.target"
+STAGE="/usr/share/cyan1de"
+[ -f "$PACKAGES" ] || fail "target package list is missing"
+curl -fsSL --max-time 15 -o /dev/null https://archlinux.org ||
+    fail "no internet connection; use the Network section first"
 
 # ---------------------------------------------------------------------------
 # Distro settings
@@ -149,72 +155,68 @@ ROOT_UUID="$(blkid -s UUID -o value "$ROOT")"
 [ -n "$ROOT_UUID" ] || fail "could not read the root filesystem UUID"
 
 # ---------------------------------------------------------------------------
-# Copy the live system
+# Install the target system from the network
 # ---------------------------------------------------------------------------
-step "Copying the live system"
-log "rsync -aHAX --numeric-ids / /mnt/"
-rsync -aHAX --numeric-ids \
-    --exclude=/proc/* \
-    --exclude=/sys/* \
-    --exclude=/dev/* \
-    --exclude=/run/* \
-    --exclude=/tmp/* \
-    --exclude=/mnt/* \
-    --exclude=/media/* \
-    --exclude=/lost+found \
-    --exclude=/home/live/* \
-    --exclude=/boot/* \
-    --exclude=/var/cache/pacman/pkg/* \
-    --exclude=/var/log/* \
-    --exclude=/etc/machine-id \
-    --exclude=/etc/fstab \
-    --exclude=/etc/resolv.conf \
-    / /mnt/
-progress 45
+step "Installing packages from the network"
+progress 15
+mapfile -t TARGET_PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$PACKAGES")
+[ ${#TARGET_PKGS[@]} -gt 0 ] || fail "target package list is empty"
+log "pacstrap -K /mnt (${#TARGET_PKGS[@]} packages)"
+if ! pacstrap -K /mnt "${TARGET_PKGS[@]}" 2>&1 |
+    while IFS= read -r line; do log "$line"; done; then
+    fail "could not install the base system"
+fi
+progress 50
 
 step "Writing fstab"
 log "genfstab -U /mnt > /mnt/etc/fstab"
 genfstab -U /mnt > /mnt/etc/fstab
 
-# The live ISO keeps its kernel on the ISO, not in the squashfs.
-KERNEL_SRC="$(find /run/archiso/bootmnt -path '*/arch/boot/x86_64/vmlinuz-linux' 2>/dev/null | head -1 || true)"
-[ -n "$KERNEL_SRC" ] || fail "could not find the live kernel image"
-install -Dm0644 "$KERNEL_SRC" /mnt/boot/vmlinuz-linux
-UCODE_LINE=""
-UCODE_SRC="$(find /run/archiso/bootmnt -name 'intel-ucode.img' 2>/dev/null | head -1 || true)"
-if [ -n "$UCODE_SRC" ]; then
-    install -Dm0644 "$UCODE_SRC" /mnt/boot/intel-ucode.img
-    UCODE_LINE="initrd /intel-ucode.img"
+step "Installing Cyan1de branding"
+install -Dm0644 /usr/lib/os-release /mnt/usr/lib/os-release
+install -Dm0644 /etc/issue /mnt/etc/issue
+install -Dm0644 /etc/pacman.d/mirrorlist /mnt/etc/pacman.d/mirrorlist
+printf '\n  Welcome to Cyan1de Linux\n\n' > /mnt/etc/motd
+install -Dm0644 /etc/fastfetch/config.jsonc /mnt/etc/fastfetch/config.jsonc
+install -Dm0644 "$STAGE/fastfetch/logo.txt" /mnt/usr/share/cyan1de/fastfetch/logo.txt
+install -d /mnt/etc/skel/Pictures
+if [ -d /etc/skel/Pictures/Wallpapers ]; then
+    rsync -a /etc/skel/Pictures/Wallpapers /mnt/etc/skel/Pictures/
 fi
-progress 50
+
+# Keep the network connection used during the install.
+if [ -d /etc/NetworkManager/system-connections ]; then
+    install -d /mnt/etc/NetworkManager/system-connections
+    rsync -a /etc/NetworkManager/system-connections/ /mnt/etc/NetworkManager/system-connections/
+fi
+
+UCODE_LINES=""
+if [ -f /mnt/boot/intel-ucode.img ]; then
+    UCODE_LINES+="initrd /intel-ucode.img"$'\n'
+fi
+if [ -f /mnt/boot/amd-ucode.img ]; then
+    UCODE_LINES+="initrd /amd-ucode.img"$'\n'
+fi
 
 # ---------------------------------------------------------------------------
 # Accounts and home directory
 # ---------------------------------------------------------------------------
 step "Creating $USERNAME"
 log "useradd -m -G $GROUPS -s /bin/bash $USERNAME"
-userdel -R /mnt live 2>/dev/null || true
+for group in wheel video render input audio storage power; do
+    groupadd -R /mnt -f "$group" 2>/dev/null || true
+done
 useradd -R /mnt -u 1000 -m -G "$GROUPS" -s /bin/bash -c "$FULLNAME" \
     -p "$HASH" "$USERNAME"
+install -d -m0750 /mnt/etc/sudoers.d
+printf '%%wheel ALL=(ALL:ALL) ALL\n' > /mnt/etc/sudoers.d/10-wheel
+chmod 0440 /mnt/etc/sudoers.d/10-wheel
+progress 60
 
 # ---------------------------------------------------------------------------
 # Target system configuration
 # ---------------------------------------------------------------------------
 step "Configuring the installed system"
-rm -f /mnt/etc/sudoers.d/10-live
-rm -f /mnt/etc/polkit-1/rules.d/49-live.rules
-rm -f /mnt/etc/mkinitcpio.conf.d/archiso.conf
-rm -f /mnt/etc/systemd/system/pacman-init.service \
-      /mnt/etc/systemd/system/etc-pacman.d-gnupg.mount \
-      /mnt/etc/systemd/system/choose-mirror.service \
-      /mnt/etc/systemd/system/livecd-alsa-unmuter.service \
-      /mnt/etc/systemd/system/livecd-talk.service
-rm -f /mnt/etc/systemd/system/multi-user.target.wants/pacman-init.service \
-      /mnt/etc/systemd/system/multi-user.target.wants/choose-mirror.service \
-      /mnt/etc/systemd/system/multi-user.target.wants/livecd-talk.service \
-      /mnt/etc/systemd/system/sound.target.wants/livecd-alsa-unmuter.service
-rm -f /mnt/etc/systemd/system/getty@tty1.service.d/autologin.conf
-
 if [ "$AUTOLOGIN" = "yes" ]; then
     install -d /mnt/etc/systemd/system/getty@tty1.service.d
     cat > /mnt/etc/systemd/system/getty@tty1.service.d/autologin.conf <<EOF
@@ -226,8 +228,14 @@ fi
 
 printf '# Managed by NetworkManager\n' > /mnt/etc/resolv.conf
 printf '%s\n' "$HOSTNAME" > /mnt/etc/hostname
-
+if [ ! -f /mnt/etc/hosts ]; then
+    printf '127.0.0.1 localhost\n::1 localhost\n' > /mnt/etc/hosts
+fi
+if ! grep -qF " $HOSTNAME" /mnt/etc/hosts 2>/dev/null; then
+    printf '127.0.1.1 %s\n' "$HOSTNAME" >> /mnt/etc/hosts
+fi
 step "Finalizing the system"
+progress 70
 log "arch-chroot /mnt (locale, timezone, keyboard, services, bootloader)"
 arch-chroot /mnt /bin/bash -s <<CHROOT
 set -euo pipefail
@@ -258,6 +266,7 @@ EOF
 printf '# Managed by NetworkManager\n' > /etc/resolv.conf
 systemctl disable systemd-networkd.service systemd-networkd.socket systemd-resolved.service 2>/dev/null || true
 systemctl enable NetworkManager.service bluetooth.service
+systemctl enable systemd-timesyncd.service 2>/dev/null || true
 systemctl set-default multi-user.target
 systemd-machine-id-setup
 
@@ -278,8 +287,7 @@ mkdir -p /boot/loader/entries
 cat > /boot/loader/entries/cyan1de-linux.conf <<EOF
 title Cyan1de Linux
 linux /vmlinuz-linux
-${UCODE_LINE}
-initrd /initramfs-linux.img
+${UCODE_LINES}initrd /initramfs-linux.img
 options root=UUID=${ROOT_UUID} rw${BOOT_OPTIONS_EXTRA}
 EOF
 CHROOT
@@ -289,13 +297,13 @@ AUTOLOGIN_USER=""
 
 step "Pulling the latest Cyan1de configuration"
 log "sync-config.sh /mnt $USERNAME"
-progress 65
+progress 80
 if ! /usr/local/lib/cyan1de/sync-config.sh /mnt "$USERNAME" "$AUTOLOGIN_USER" 2>&1 \
     | while IFS= read -r line; do log "$line"; done; then
     fail "could not install the desktop configuration"
 fi
 
-step "Cleaning live-installer files"
+step "Cleaning installer files"
 rm -f /mnt/etc/cyan1de/live-installer
 rm -rf /mnt/usr/share/cyan1de/clean-config \
        /mnt/usr/share/cyan1de/overrides \

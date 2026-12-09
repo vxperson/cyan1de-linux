@@ -73,8 +73,12 @@ RED=$'\033[31m'
 BG=$'\033[46m'
 FG=$'\033[30m'
 
-TOTAL_STEPS=6
-STEP_NAMES=(Language Timezone Keyboard Disk Account Review)
+TOTAL_STEPS=7
+STEP_NAMES=(Language Network Timezone Keyboard Disk Account Review)
+REVIEW_STEP=6
+NETWORK_OK=0
+NETWORK_IFACE=""
+WIFI_LIST=()
 
 if [ "$ROWS" -ge 28 ]; then
     R_TITLE=4
@@ -136,7 +140,7 @@ layout() {
     R_HINT=$((R_TITLE + 1))
     R_SUM=$((R_TITLE + 3))
     R_FOOT=$((BOX_Y + BOX_H - 2))
-    local base=$((R_SUM + 4))
+    local base=$((R_SUM + 5))
     [ "$NO_SUMMARY" = 1 ] && base=$R_SUM
     R_ERR=$base
     if [ -n "$ERROR" ]; then
@@ -173,7 +177,7 @@ draw_sidebar() {
         row=$((R_TITLE + i))
         name="${STEP_NAMES[$i]}"
         locked=0
-        if [ "$i" -eq 5 ] && ! review_ready; then
+        if [ "$i" -eq "$REVIEW_STEP" ] && ! review_ready; then
             locked=1
             mark="·"; color="$G"
         elif step_done "$i"; then
@@ -226,6 +230,7 @@ draw_summary() {
     draw_summary_row "$R_SUM" Language "${language_label:--}" Keyboard "${keyboard_label:--}"
     draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "${disk:--}"
     draw_summary_row "$((R_SUM + 2))" User "${username:--}" Host "${hostname:-cyan1de}"
+    draw_summary_row "$((R_SUM + 3))" Network "${NETWORK_IFACE:--}" Internet "$([ "$NETWORK_OK" = 1 ] && echo yes || echo no)"
 }
 
 draw_error() {
@@ -240,7 +245,7 @@ draw_error() {
 draw_footer() {
     local hint
     if [ "$FOCUS" = explorer ]; then
-        if [ "$EXPLORER_CUR" -eq 5 ] && ! review_ready; then
+        if [ "$EXPLORER_CUR" -eq "$REVIEW_STEP" ] && ! review_ready; then
             hint="Review locked   finish the other sections   Tab Switch menus"
         else
             hint="↑↓ select   Enter open   Tab Switch menus"
@@ -300,25 +305,26 @@ toggle_focus() {
 step_done() {
     case "$1" in
         0) [ -n "$language_label" ] ;;
-        1) [ -n "$timezone" ] ;;
-        2) [ -n "$keyboard_label" ] ;;
-        3) [ -n "$disk" ] ;;
-        4) [ -n "$username" ] && [ -n "$password_hash" ] ;;
-        5) review_ready ;;
+        1) [ "$NETWORK_OK" = 1 ] ;;
+        2) [ -n "$timezone" ] ;;
+        3) [ -n "$keyboard_label" ] ;;
+        4) [ -n "$disk" ] ;;
+        5) [ -n "$username" ] && [ -n "$password_hash" ] ;;
+        6) review_ready ;;
         *) return 1 ;;
     esac
 }
 
 review_ready() {
-    step_done 0 && step_done 1 && step_done 2 && step_done 3 && step_done 4
+    step_done 0 && step_done 1 && step_done 2 && step_done 3 && step_done 4 && step_done 5
 }
 
 first_incomplete_step() {
     local i
-    for i in 0 1 2 3 4; do
+    for i in 0 1 2 3 4 5; do
         step_done "$i" || { printf '%s' "$i"; return; }
     done
-    printf '5'
+    printf '%s' "$REVIEW_STEP"
 }
 
 explorer_handle() {
@@ -327,7 +333,7 @@ explorer_handle() {
         DOWN) [ "$EXPLORER_CUR" -lt $((TOTAL_STEPS - 1)) ] && EXPLORER_CUR=$((EXPLORER_CUR + 1)); return 1 ;;
         TAB|ESC) FOCUS=main; return 1 ;;
         ENTER)
-            if [ "$EXPLORER_CUR" -eq 5 ] && ! review_ready; then
+            if [ "$EXPLORER_CUR" -eq "$REVIEW_STEP" ] && ! review_ready; then
                 return 1
             fi
             JUMP_STEP="$EXPLORER_CUR"
@@ -563,11 +569,11 @@ ask_input() {
 }
 
 ask_password() {
-    local label=$1
+    local label=$1 placeholder="${2:-At least 6 characters}"
     local buf=""
     WIDGET_MODE=form
     draw_page
-    draw_input "$label" "$buf" "At least 6 characters" 1
+    draw_input "$label" "$buf" "$placeholder" 1
     while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
@@ -575,13 +581,13 @@ ask_password() {
             [ "$?" -eq 2 ] && return 2
             draw_sidebar
             draw_footer
-            draw_input "$label" "$buf" "At least 6 characters" 1
+            draw_input "$label" "$buf" "$placeholder" 1
             continue
         fi
         case "$KEY" in
             ENTER) INPUT_RESULT="$buf"; return 0 ;;
             ESC) return 1 ;;
-            TAB) toggle_focus; draw_sidebar; draw_footer; draw_input "$label" "$buf" "At least 6 characters" 1 ;;
+            TAB) toggle_focus; draw_sidebar; draw_footer; draw_input "$label" "$buf" "$placeholder" 1 ;;
             CTRL_C) return 130 ;;
             BACKSPACE) buf="${buf%?}" ;;
             CHAR) buf+="$CHAR" ;;
@@ -590,7 +596,7 @@ ask_password() {
             ERROR=""
             draw_page
         fi
-        draw_input "$label" "$buf" "At least 6 characters" 1
+        draw_input "$label" "$buf" "$placeholder" 1
     done
 }
 
@@ -750,8 +756,189 @@ language_form() {
     FORM_RESULT=0
 }
 
+is_live() {
+    [ -d /run/archiso ]
+}
+
+net_cmd() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    else
+        sudo -n "$@"
+    fi
+}
+
+network_check() {
+    local state iface
+    state=$(net_cmd nmcli -t -f STATE general 2>/dev/null | head -1)
+    case "$state" in
+        connected*) ;;
+        *) NETWORK_OK=0; NETWORK_IFACE=""; return 1 ;;
+    esac
+    iface=$(net_cmd nmcli -t -f DEVICE,STATE,CONNECTION device status 2>/dev/null |
+        awk -F: '$2=="connected" && $1!="lo" {print $1; exit}')
+    NETWORK_IFACE="${iface:-connected}"
+    if curl -fsSL --max-time 8 -o /dev/null https://archlinux.org 2>/dev/null; then
+        NETWORK_OK=1
+        return 0
+    fi
+    NETWORK_OK=0
+    return 1
+}
+
+wifi_scan() {
+    net_cmd rfkill unblock wifi >/dev/null 2>&1 || true
+    net_cmd nmcli device wifi rescan >/dev/null 2>&1 || true
+    sleep 1
+    WIFI_LIST=()
+    mapfile -t WIFI_LIST < <(net_cmd nmcli -t -f SSID device wifi list 2>/dev/null |
+        sed 's/\\:/:/g' | awk 'NF && $0!="--" && !seen[$0]++')
+}
+
+wifi_connect() {
+    local ssid="$1" pass="$2" out
+    if ! is_live; then
+        ERROR="Preview mode: network changes are disabled."
+        return 1
+    fi
+    if [ -n "$pass" ]; then
+        out=$(net_cmd nmcli device wifi connect "$ssid" password "$pass" 2>&1 | tr '\n' ' ')
+    else
+        out=$(net_cmd nmcli device wifi connect "$ssid" 2>&1 | tr '\n' ' ')
+    fi
+    if [ $? -ne 0 ]; then
+        ERROR="${out:-Could not connect to $ssid}"
+        return 1
+    fi
+    sleep 1
+    if network_check; then
+        return 0
+    fi
+    ERROR="Connected to $ssid, but there is no internet access."
+    return 1
+}
+
+wifi_form() {
+    section 2 "Wi-Fi" "Choose a network to join."
+    keys back
+    local choice ssid pass sec
+    while true; do
+        wifi_scan
+        ERROR=""
+        local -a opts=()
+        [ ${#WIFI_LIST[@]} -gt 0 ] && opts+=("${WIFI_LIST[@]}")
+        opts+=("Rescan" "Join hidden network")
+        [ ${#WIFI_LIST[@]} -eq 0 ] && ERROR="No Wi-Fi networks found. Try rescanning."
+        choose "" "${opts[@]}"
+        case $? in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            1) return 1 ;;
+        esac
+        choice="$MENU_RESULT"
+        case "$choice" in
+            Rescan) continue ;;
+            "Join hidden network")
+                ask_input "Network name" "SSID" ""
+                case $? in
+                    130) FORM_RESULT=2; return ;;
+                    2) FORM_RESULT=3; return ;;
+                    1) return 1 ;;
+                esac
+                ssid="$INPUT_RESULT"
+                if [ -z "$ssid" ]; then
+                    ERROR="Enter a network name."
+                    continue
+                fi
+                ask_password "Wi-Fi password" "Password"
+                case $? in
+                    130) FORM_RESULT=2; return ;;
+                    2) FORM_RESULT=3; return ;;
+                    1) return 1 ;;
+                esac
+                pass="$INPUT_RESULT"
+                if wifi_connect "$ssid" "$pass"; then
+                    return 0
+                fi
+                continue
+                ;;
+            *) ssid="$choice" ;;
+        esac
+
+        sec=$(net_cmd nmcli -t -f SSID,SECURITY device wifi list 2>/dev/null |
+            sed 's/\\:/:/g' | awk -F: -v s="$ssid" '$1==s {print $2; exit}')
+        pass=""
+        if [[ "$sec" == *802.1X* ]]; then
+            ERROR="Enterprise Wi-Fi is not supported by this installer."
+            continue
+        fi
+        if [[ "$sec" == *WPA* || "$sec" == *WEP* ]]; then
+            ask_password "Wi-Fi password" "Password"
+            case $? in
+                130) FORM_RESULT=2; return ;;
+                2) FORM_RESULT=3; return ;;
+                1) return 1 ;;
+            esac
+            pass="$INPUT_RESULT"
+        fi
+        if wifi_connect "$ssid" "$pass"; then
+            return 0
+        fi
+    done
+}
+
+network_form() {
+    section 2 "Network" "Connect to the internet to install packages."
+    keys back
+    network_check
+    local choice
+    while true; do
+        local -a opts=()
+        [ "$NETWORK_OK" = 1 ] && opts+=("Continue")
+        opts+=("Wi-Fi" "Check connection")
+        choose "" "${opts[@]}"
+        case $? in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            1) FORM_RESULT=1; return ;;
+        esac
+        choice="$MENU_RESULT"
+        case "$choice" in
+            Continue)
+                if network_check; then
+                    FORM_RESULT=0
+                    return
+                fi
+                ERROR="No internet access yet. Connect to a network first."
+                ;;
+            Wi-Fi)
+                ERROR=""
+                wifi_form
+                case "$FORM_RESULT" in
+                    2|3) return ;;
+                esac
+                network_check
+                if [ "$NETWORK_OK" != 1 ]; then
+                    ERROR="Still offline. Check the cable or join Wi-Fi."
+                fi
+                ;;
+            "Check connection")
+                if network_check; then
+                    ERROR=""
+                else
+                    ERROR="Still offline. Check the cable or join Wi-Fi."
+                fi
+                ;;
+        esac
+        CURRENT_NUMBER=2
+        CURRENT_TITLE="Network"
+        CURRENT_HINT="Connect to the internet to install packages."
+        NO_SUMMARY=0
+    done
+}
+
 timezone_form() {
-    section 2 "Timezone" "Type to search, or accept the current zone."
+    section 3 "Timezone" "Type to search, or accept the current zone."
     keys back select search
     local choice
     search_select
@@ -768,7 +955,7 @@ timezone_form() {
 }
 
 keyboard_form() {
-    section 3 "Keyboard" "Used by the console and the Hyprland session."
+    section 4 "Keyboard" "Used by the console and the Hyprland session."
     keys back
     local choice
     MENU_SELECTED="$keyboard_label"
@@ -830,7 +1017,7 @@ live_disk() {
 }
 
 disk_form() {
-    section 4 "Target disk" "Everything on the selected disk will be erased."
+    section 5 "Target disk" "Everything on the selected disk will be erased."
     keys back
     local root live line device options=() choice
     root=$(root_disk)
@@ -859,7 +1046,7 @@ disk_form() {
 }
 
 user_form() {
-    section 5 "Account" "This user owns the installed desktop."
+    section 6 "Account" "This user owns the installed desktop."
     keys back confirm form
     local value rc
 
@@ -948,7 +1135,7 @@ user_form() {
 }
 
 review_form() {
-    section 6 "Review" "Check the choices before writing to disk."
+    section 7 "Review" "Check the choices before writing to disk."
     keys back
     local action
     CHOOSE_SELECTED=""
@@ -1062,7 +1249,7 @@ render_install() {
     local pct=$1 label=$2
     FOCUS=main
     TOP_RIGHT="Installing"
-    CURRENT_NUMBER=6
+    CURRENT_NUMBER=7
     CURRENT_TITLE="Installing Cyan1de Linux"
     CURRENT_HINT="Writing the system to $disk."
     NO_SUMMARY=1
@@ -1121,7 +1308,7 @@ install_system() {
 
     FOCUS=main
     NO_SUMMARY=1
-    CURRENT_NUMBER=6
+    CURRENT_NUMBER=7
     CURRENT_TITLE="Installation complete"
     CURRENT_HINT="Cyan1de Linux is installed on $disk. Reboot to start it."
     TOP_RIGHT="Complete"
@@ -1133,7 +1320,7 @@ install_system() {
     choose "" "Reboot" || exit 0
     action="$MENU_RESULT"
     [ "$action" = "Reboot" ] || exit 0
-    if [ -d /run/archiso ] || [ -f /etc/cyan1de/live-installer ]; then
+    if [ -d /run/archiso ]; then
         if [ "$(id -u)" -eq 0 ]; then
             systemctl reboot
         else
@@ -1148,22 +1335,23 @@ install_system() {
 main() {
     local step=0
     while true; do
-        if [ "$step" -eq 5 ] && ! review_ready; then
+        if [ "$step" -eq "$REVIEW_STEP" ] && ! review_ready; then
             step=$(first_incomplete_step)
         fi
         case "$step" in
             0) language_form ;;
-            1) timezone_form ;;
-            2) keyboard_form ;;
-            3) disk_form ;;
-            4) user_form ;;
-            5) review_form ;;
+            1) network_form ;;
+            2) timezone_form ;;
+            3) keyboard_form ;;
+            4) disk_form ;;
+            5) user_form ;;
+            6) review_form ;;
         esac
         case "$FORM_RESULT" in
             0)
-                [ "$step" -eq 5 ] && break
+                [ "$step" -eq "$REVIEW_STEP" ] && break
                 step=$((step + 1))
-                while [ "$step" -le 4 ] && step_done "$step"; do
+                while [ "$step" -le 5 ] && step_done "$step"; do
                     step=$((step + 1))
                 done
                 ;;
