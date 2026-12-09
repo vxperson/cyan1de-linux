@@ -85,6 +85,7 @@ TOTAL_STEPS=7
 STEP_NAMES=(Language Network Timezone Keyboard Disk Account Review)
 REVIEW_STEP=6
 NETWORK_OK=0
+NETWORK_INTERNET=0
 NETWORK_IFACE=""
 WIFI_LIST=()
 
@@ -246,7 +247,7 @@ draw_summary() {
     fi
     draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "$disk_desc"
     draw_summary_row "$((R_SUM + 2))" User "${username:--}" Host "${hostname:-cyan1de}"
-    draw_summary_row "$((R_SUM + 3))" Network "${NETWORK_IFACE:--}" Internet "$([ "$NETWORK_OK" = 1 ] && echo yes || echo no)"
+    draw_summary_row "$((R_SUM + 3))" Network "${NETWORK_IFACE:--}" Internet "$([ "$NETWORK_INTERNET" = 1 ] && echo yes || echo no)"
 }
 
 draw_error() {
@@ -800,18 +801,18 @@ network_check() {
     local state iface
     state=$(net_cmd nmcli -t -f STATE general 2>/dev/null | head -1)
     case "$state" in
-        connected*) ;;
-        *) NETWORK_OK=0; NETWORK_IFACE=""; return 1 ;;
+        connected*) NETWORK_OK=1 ;;
+        *) NETWORK_OK=0; NETWORK_INTERNET=0; NETWORK_IFACE=""; return 1 ;;
     esac
     iface=$(net_cmd nmcli -t -f DEVICE,STATE,CONNECTION device status 2>/dev/null |
         awk -F: '$2=="connected" && $1!="lo" {print $1; exit}')
     NETWORK_IFACE="${iface:-connected}"
     if curl -fsSL --max-time 8 -o /dev/null https://archlinux.org 2>/dev/null; then
-        NETWORK_OK=1
-        return 0
+        NETWORK_INTERNET=1
+    else
+        NETWORK_INTERNET=0
     fi
-    NETWORK_OK=0
-    return 1
+    return 0
 }
 
 wifi_scan() {
@@ -842,7 +843,7 @@ wifi_connect() {
     if network_check; then
         return 0
     fi
-    ERROR="Connected to $ssid, but there is no internet access."
+    ERROR="Could not establish a connection to $ssid."
     return 1
 }
 
@@ -923,7 +924,7 @@ network_form() {
     while true; do
         local -a opts=()
         [ "$NETWORK_OK" = 1 ] && opts+=("Continue")
-        opts+=("Wi-Fi" "Check connection")
+        opts+=("Wi-Fi")
         choose "" "${opts[@]}"
         case $? in
             130) FORM_RESULT=2; return ;;
@@ -937,7 +938,7 @@ network_form() {
                     FORM_RESULT=0
                     return
                 fi
-                ERROR="No internet access yet. Connect to a network first."
+                ERROR="No network connection. Choose Wi-Fi or plug in Ethernet."
                 ;;
             Wi-Fi)
                 ERROR=""
@@ -947,13 +948,6 @@ network_form() {
                 esac
                 network_check
                 if [ "$NETWORK_OK" != 1 ]; then
-                    ERROR="Still offline. Check the cable or join Wi-Fi."
-                fi
-                ;;
-            "Check connection")
-                if network_check; then
-                    ERROR=""
-                else
                     ERROR="Still offline. Check the cable or join Wi-Fi."
                 fi
                 ;;
