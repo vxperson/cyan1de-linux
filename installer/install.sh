@@ -71,6 +71,23 @@ accounts = data.get("accounts", {}) or {}
 primary = accounts.get("primary", {}) or {}
 boot = data.get("bootloader", {}) or {}
 system = data.get("system", {}) or {}
+disk_cfg = data.get("disk", {}) or {}
+if isinstance(disk_cfg, dict):
+    part_mode = disk_cfg.get("mode", "auto")
+    esp_mib = disk_cfg.get("espMiB", 1024)
+    root_fs = disk_cfg.get("rootFs", "ext4")
+    swap_mib = disk_cfg.get("swapMiB", 0)
+    encrypt = "yes" if disk_cfg.get("encrypt", False) else "no"
+    separate_home = "yes" if disk_cfg.get("separateHome", False) else "no"
+    home_mib = disk_cfg.get("homeMiB", 0)
+else:
+    part_mode = "auto"
+    esp_mib = 1024
+    root_fs = "ext4"
+    swap_mib = 0
+    encrypt = "no"
+    separate_home = "no"
+    home_mib = 0
 
 print("USERNAME=" + q(primary.get("username"), "cyan"))
 print("FULLNAME=" + q(primary.get("fullName"), ""))
@@ -80,6 +97,13 @@ print("LOCALE=" + q(language.get("locale"), "en_US.UTF-8"))
 print("TIMEZONE=" + q(language.get("timezone"), "UTC"))
 print("KEYBOARD=" + q(language.get("keyboard"), "us"))
 print("HOSTNAME=" + q(system.get("hostname"), "cyan1de"))
+print("PART_MODE=" + q(part_mode, "auto"))
+print("ESP_MIB=" + q(esp_mib, "1024"))
+print("ROOT_FS=" + q(root_fs, "ext4"))
+print("SWAP_MIB=" + q(swap_mib, "0"))
+print("ENCRYPT=" + q(encrypt, "no"))
+print("SEPARATE_HOME=" + q(separate_home, "no"))
+print("HOME_MIB=" + q(home_mib, "0"))
 print("PASSWORD_HASH=" + q(primary.get("passwordHash"), ""))
 print("BOOT_TIMEOUT=" + q(boot.get("timeout"), "3"))
 print("BOOT_EDITOR=" + ("yes" if boot.get("editor", False) else "no"))
@@ -96,6 +120,37 @@ HASH="$PASSWORD_HASH"
 [ -e "/usr/share/zoneinfo/$TIMEZONE" ] || fail "unknown timezone: $TIMEZONE"
 [[ "$LOCALE" =~ ^[A-Za-z_]+\.UTF-8$ ]] || fail "invalid locale: $LOCALE"
 [[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "invalid hostname: $HOSTNAME"
+
+case "$PART_MODE" in auto|custom) ;; *) fail "invalid partitioning mode: $PART_MODE" ;; esac
+case "$ROOT_FS" in ext4|btrfs|xfs) ;; *) fail "invalid root filesystem: $ROOT_FS" ;; esac
+[[ "$ESP_MIB" =~ ^[0-9]+$ ]] || fail "invalid EFI partition size"
+[[ "$SWAP_MIB" =~ ^[0-9]+$ ]] || fail "invalid swap size"
+[[ "$HOME_MIB" =~ ^[0-9]+$ ]] || fail "invalid home size"
+case "$ENCRYPT" in yes|no) ;; *) fail "invalid encryption setting" ;; esac
+case "$SEPARATE_HOME" in yes|no) ;; *) fail "invalid /home setting" ;; esac
+LUKS_KEY="/tmp/cyan1de-luks.key"
+
+if [ "$PART_MODE" = auto ]; then
+    ESP_MIB=1024
+    ROOT_FS=ext4
+    SWAP_MIB=0
+    ENCRYPT=no
+    SEPARATE_HOME=no
+    HOME_MIB=0
+else
+    [ "$ESP_MIB" -ge 256 ] && [ "$ESP_MIB" -le 4096 ] || fail "EFI partition must be 256-4096 MiB"
+    [ "$SWAP_MIB" -eq 0 ] || [ "$SWAP_MIB" -ge 512 ] || fail "swap must be 0 or at least 512 MiB"
+    if [ "$ENCRYPT" = yes ]; then
+        SEPARATE_HOME=no
+        HOME_MIB=0
+        [ -f "$LUKS_KEY" ] || fail "disk encryption passphrase is missing"
+    fi
+    if [ "$SEPARATE_HOME" = yes ]; then
+        [ "$HOME_MIB" -ge 2048 ] || fail "/home must be at least 2048 MiB"
+    else
+        HOME_MIB=0
+    fi
+fi
 
 GROUPS="video,render,input,audio,storage,power"
 [ "$ADMIN" = "yes" ] && GROUPS="wheel,$GROUPS"
@@ -123,36 +178,118 @@ for partition in $(lsblk -lnpo NAME "$DISK" | tail -n +2); do
 done
 swapoff -a 2>/dev/null || true
 
+DISK_MIB=$(( $(lsblk -b -dn -o SIZE "$DISK" 2>/dev/null || echo 0) / 1048576 ))
+[ "$DISK_MIB" -ge 6144 ] || fail "the selected disk is too small"
+ROOT_MIB=$((DISK_MIB - ESP_MIB - SWAP_MIB - HOME_MIB))
+[ "$ROOT_MIB" -ge 4096 ] || fail "not enough space left for the root filesystem"
+
 step "Partitioning $DISK"
-log "parted -s $DISK mklabel gpt mkpart ESP fat32 1MiB 1025MiB mkpart ROOT ext4 1025MiB 100%"
-parted -s "$DISK" mklabel gpt \
-    mkpart ESP fat32 1MiB 1025MiB set 1 esp on \
-    mkpart ROOT ext4 1025MiB 100%
+log "parted -s $DISK mklabel gpt (esp=${ESP_MIB}MiB root=${ROOT_FS} swap=${SWAP_MIB}MiB home=${HOME_MIB}MiB)"
+parted -s "$DISK" mklabel gpt
+START=1
+ESP_END=$((START + ESP_MIB))
+parted -s "$DISK" mkpart ESP fat32 ${START}MiB ${ESP_END}MiB set 1 esp on
+INDEX=1
+if [ "$SWAP_MIB" -gt 0 ]; then
+    INDEX=$((INDEX + 1))
+    SWAP_START=$ESP_END
+    SWAP_END=$((SWAP_START + SWAP_MIB))
+    parted -s "$DISK" mkpart SWAP linux-swap ${SWAP_START}MiB ${SWAP_END}MiB
+    START=$SWAP_END
+fi
+if [ "$SEPARATE_HOME" = yes ]; then
+    ROOT_END=$((DISK_MIB - HOME_MIB))
+    INDEX=$((INDEX + 1))
+    parted -s "$DISK" mkpart ROOT ext4 ${START}MiB ${ROOT_END}MiB
+    INDEX=$((INDEX + 1))
+    parted -s "$DISK" mkpart HOME ext4 ${ROOT_END}MiB 100%
+else
+    INDEX=$((INDEX + 1))
+    parted -s "$DISK" mkpart ROOT ext4 ${START}MiB 100%
+fi
 partprobe "$DISK" 2>/dev/null || true
 udevadm settle
 progress 8
 
-ESP="$(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}' | sed -n '1p')"
-ROOT="$(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}' | sed -n '2p')"
+mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}')
+ESP="${PARTS[0]}"
+IDX=1
+SWAP_PART=""
+if [ "$SWAP_MIB" -gt 0 ]; then
+    SWAP_PART="${PARTS[1]}"
+    IDX=2
+fi
+ROOT_PART="${PARTS[$IDX]}"
+IDX=$((IDX + 1))
+HOME_PART=""
+if [ "$SEPARATE_HOME" = yes ]; then
+    HOME_PART="${PARTS[$IDX]}"
+fi
 [ -n "$ESP" ] || fail "could not create the EFI partition"
-[ -n "$ROOT" ] || fail "could not create the root partition"
+[ -n "$ROOT_PART" ] || fail "could not create the root partition"
+if [ "$SEPARATE_HOME" = yes ]; then
+    [ -n "$HOME_PART" ] || fail "could not create the /home partition"
+fi
 log "EFI partition: $ESP"
-log "Root partition: $ROOT"
+log "Root partition: $ROOT_PART"
+[ -n "$SWAP_PART" ] && log "Swap partition: $SWAP_PART"
+[ -n "$HOME_PART" ] && log "Home partition: $HOME_PART"
 
-step "Formatting $ESP and $ROOT"
+step "Formatting the target"
 log "mkfs.fat -F32 -n ESP $ESP"
-log "mkfs.ext4 -F -L cyan1de $ROOT"
 mkfs.fat -F32 -n ESP "$ESP" >/dev/null
-mkfs.ext4 -F -L cyan1de "$ROOT" >/dev/null
+if [ "$SWAP_MIB" -gt 0 ]; then
+    log "mkswap $SWAP_PART"
+    mkswap "$SWAP_PART" >/dev/null
+    swapon "$SWAP_PART"
+fi
+
+ROOT_DEV="$ROOT_PART"
+LUKS_UUID=""
+if [ "$ENCRYPT" = yes ]; then
+    step "Encrypting the root filesystem"
+    log "cryptsetup luksFormat $ROOT_PART"
+    cryptsetup luksFormat --batch-mode --type luks2 --key-file "$LUKS_KEY" "$ROOT_PART"
+    cryptsetup luksOpen --key-file "$LUKS_KEY" "$ROOT_PART" cyan1de
+    ROOT_DEV="/dev/mapper/cyan1de"
+    LUKS_UUID=$(blkid -s UUID -o value "$ROOT_PART")
+    [ -n "$LUKS_UUID" ] || fail "could not read the LUKS UUID"
+fi
+
+log "mkfs.$ROOT_FS -L cyan1de $ROOT_DEV"
+case "$ROOT_FS" in
+    ext4) mkfs.ext4 -F -L cyan1de "$ROOT_DEV" >/dev/null ;;
+    btrfs) mkfs.btrfs -f -L cyan1de "$ROOT_DEV" >/dev/null ;;
+    xfs) mkfs.xfs -f -L cyan1de "$ROOT_DEV" >/dev/null ;;
+esac
+if [ "$SEPARATE_HOME" = yes ]; then
+    log "mkfs.$ROOT_FS -L home $HOME_PART"
+    case "$ROOT_FS" in
+        ext4) mkfs.ext4 -F -L home "$HOME_PART" >/dev/null ;;
+        btrfs) mkfs.btrfs -f -L home "$HOME_PART" >/dev/null ;;
+        xfs) mkfs.xfs -f -L home "$HOME_PART" >/dev/null ;;
+    esac
+fi
 progress 14
 
 mkdir -p /mnt
-mount "$ROOT" /mnt
+mount "$ROOT_DEV" /mnt
 mkdir -p /mnt/boot
 mount "$ESP" /mnt/boot
+if [ "$SEPARATE_HOME" = yes ]; then
+    mkdir -p /mnt/home
+    mount "$HOME_PART" /mnt/home
+fi
 
-ROOT_UUID="$(blkid -s UUID -o value "$ROOT")"
-[ -n "$ROOT_UUID" ] || fail "could not read the root filesystem UUID"
+if [ "$ENCRYPT" = yes ]; then
+    BOOT_ROOT="root=/dev/mapper/cyan1de"
+    CRYPT_OPT="cryptdevice=UUID=${LUKS_UUID}:cyan1de"
+else
+    ROOT_UUID=$(blkid -s UUID -o value "$ROOT_PART")
+    [ -n "$ROOT_UUID" ] || fail "could not read the root filesystem UUID"
+    BOOT_ROOT="root=UUID=${ROOT_UUID}"
+    CRYPT_OPT=""
+fi
 
 # ---------------------------------------------------------------------------
 # Install the target system from the network
@@ -270,6 +407,13 @@ systemctl enable systemd-timesyncd.service 2>/dev/null || true
 systemctl set-default multi-user.target
 systemd-machine-id-setup
 
+# Encryption initramfs hook
+if [ "$ENCRYPT" = yes ]; then
+    if ! grep -q '^HOOKS=.*encrypt' /etc/mkinitcpio.conf; then
+        sed -i '/^HOOKS=/ s/\bfilesystems\b/encrypt filesystems/' /etc/mkinitcpio.conf
+    fi
+fi
+
 # Kernel and initramfs
 mkinitcpio -P
 
@@ -288,7 +432,7 @@ cat > /boot/loader/entries/cyan1de-linux.conf <<EOF
 title Cyan1de Linux
 linux /vmlinuz-linux
 ${UCODE_LINES}initrd /initramfs-linux.img
-options root=UUID=${ROOT_UUID} rw${BOOT_OPTIONS_EXTRA}
+options ${CRYPT_OPT} ${BOOT_ROOT} rw${BOOT_OPTIONS_EXTRA}
 EOF
 CHROOT
 
@@ -313,6 +457,7 @@ rm -f /mnt/usr/local/lib/cyan1de/sync-config.sh
 rm -f /mnt/usr/local/lib/cyan1de/install.sh
 rm -f /mnt/usr/local/lib/cyan1de/tui.sh
 rm -f /tmp/cyan1de-install.json
+rm -f "$LUKS_KEY"
 rm -rf "/mnt/home/$USERNAME/.config/quickshell/installer"
 rm -rf /mnt/etc/skel/.config/quickshell/installer
 rm -f "/mnt/home/$USERNAME/.config/quickshell/topbar/components/InstallPill.qml"

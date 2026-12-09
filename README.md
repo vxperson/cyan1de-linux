@@ -43,7 +43,10 @@ The installer is a netinstall:
 
 1. Connect on the **Network** step (Ethernet is automatic, Wi-Fi is scanned
    and joined with `nmcli`).
-2. Partition the selected disk: GPT, a 1 GiB ESP and an ext4 root.
+2. Partition the selected disk. **Automatic (best effort)** uses GPT, a 1 GiB
+   ESP and an ext4 root. **Custom layout** lets you set the ESP size, choose
+   ext4/btrfs/xfs for root, add swap, enable LUKS root encryption, and create a
+   separate `/home`.
 3. `pacstrap` the target package set from the Arch mirrors.
 4. Create the user, set locale/timezone/keyboard/hostname, enable
    NetworkManager and Bluetooth, enable tty1 autologin.

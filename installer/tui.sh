@@ -26,6 +26,14 @@ keyboard_label=""
 keyboard=""
 disk=""
 disk_line=""
+DISK_MODE="auto"
+DISK_ESP=1024
+DISK_FS="ext4"
+DISK_SWAP=0
+DISK_ENCRYPT=0
+DISK_HOME=0
+DISK_HOME_SIZE=0
+LUKS_KEY="/tmp/cyan1de-luks.key"
 username=""
 full_name=""
 hostname=""
@@ -90,7 +98,7 @@ else
     R_SUM=6
 fi
 
-trap 'printf "\033[?25h" >&3 2>/dev/null; tput cnorm 2>/dev/null || true' EXIT
+trap 'rm -f "$LUKS_KEY" 2>/dev/null || true; printf "\033[?25h" >&3 2>/dev/null; tput cnorm 2>/dev/null || true' EXIT
 trap 'cancel' INT
 printf '\033[?25l' >&3
 
@@ -228,7 +236,15 @@ draw_summary_row() {
 draw_summary() {
     [ "$NO_SUMMARY" = 1 ] && return 0
     draw_summary_row "$R_SUM" Language "${language_label:--}" Keyboard "${keyboard_label:--}"
-    draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "${disk:--}"
+    local disk_desc="$disk"
+    if [ "$DISK_MODE" = custom ]; then
+        disk_desc="$disk ($DISK_FS"
+        [ "$DISK_ENCRYPT" = 1 ] && disk_desc+=", LUKS"
+        [ "$DISK_SWAP" -gt 0 ] && disk_desc+=", swap"
+        [ "$DISK_HOME" = 1 ] && disk_desc+=", /home"
+        disk_desc+=")"
+    fi
+    draw_summary_row "$((R_SUM + 1))" Timezone "${timezone_label:--}" Disk "$disk_desc"
     draw_summary_row "$((R_SUM + 2))" User "${username:--}" Host "${hostname:-cyan1de}"
     draw_summary_row "$((R_SUM + 3))" Network "${NETWORK_IFACE:--}" Internet "$([ "$NETWORK_OK" = 1 ] && echo yes || echo no)"
 }
@@ -348,6 +364,7 @@ note() {
 }
 
 fail() {
+    rm -f "$LUKS_KEY" 2>/dev/null || true
     printf '\033[?25h' >&3 2>/dev/null || true
     printf '%s%s%s\n' "$RED" "$1" "$R"
     echo
@@ -356,10 +373,16 @@ fail() {
 }
 
 cancel() {
+    rm -f "$LUKS_KEY" 2>/dev/null || true
     printf '\033[?25h' >&3 2>/dev/null || true
     echo
     printf '%sInstallation cancelled.%s\n' "$RED" "$R"
     exit 130
+}
+
+flush_input() {
+    local k
+    while IFS= read -rsn1 -t 0.01 k < /dev/tty; do :; done
 }
 
 read_key() {
@@ -371,6 +394,7 @@ read_key() {
         return
     fi
     case "$k" in
+        $'\r'|$'\n') KEY=ENTER ;;
         $'\t') KEY=TAB ;;
         $'\x7f'|$'\b') KEY=BACKSPACE ;;
         $'\x1b')
@@ -456,6 +480,7 @@ choose() {
     [ "$visible" -lt 3 ] && visible=3
     draw_page
     draw_options "$R_LIST" "$cur" "${opts[@]}"
+    flush_input
     while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
@@ -542,6 +567,7 @@ ask_input() {
     WIDGET_MODE=form
     draw_page
     draw_input "$label" "$buf" "$placeholder"
+    flush_input
     while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
@@ -574,6 +600,7 @@ ask_password() {
     WIDGET_MODE=form
     draw_page
     draw_input "$label" "$buf" "$placeholder" 1
+    flush_input
     while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
@@ -645,6 +672,7 @@ search_select() {
     [ "$visible" -lt 3 ] && visible=3
     draw_page
     search_refresh
+    flush_input
     while true; do
         read_key
         if [ "$FOCUS" = explorer ]; then
@@ -1016,10 +1044,123 @@ live_disk() {
     lsblk -no PKNAME "$source" 2>/dev/null | head -1
 }
 
+disk_custom_layout() {
+    local total value rc pass confirm
+    total=$(( $(lsblk -b -dn -o SIZE "$disk" 2>/dev/null || echo 0) / 1048576 ))
+    if [ "$total" -lt 6144 ]; then
+        ERROR="The selected disk is too small."
+        return 1
+    fi
+
+    while true; do
+        section 5 "EFI partition" "Size of the EFI system partition."
+        keys back confirm form
+        input "EFI size (MiB)" "1024" "$DISK_ESP"
+        rc=$?
+        case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+        value="$INPUT_RESULT"
+        if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -ge 256 ] && [ "$value" -le 4096 ] &&
+            [ $((value + 4096)) -le "$total" ]; then
+            DISK_ESP=$value
+            break
+        fi
+        ERROR="Use 256-4096 MiB, leaving at least 4 GiB for the system."
+    done
+
+    section 5 "Root filesystem" "Choose the filesystem for /."
+    keys back
+    MENU_SELECTED="$DISK_FS"
+    choose "" "ext4" "btrfs" "xfs"
+    rc=$?
+    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+    DISK_FS="$MENU_RESULT"
+
+    while true; do
+        section 5 "Swap" "Optional swap partition."
+        keys back confirm form
+        input "Swap size (MiB)" "0" "$DISK_SWAP"
+        rc=$?
+        case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+        value="$INPUT_RESULT"
+        [ -n "$value" ] || value=0
+        if [[ "$value" =~ ^[0-9]+$ ]] &&
+            { [ "$value" -eq 0 ] || [ "$value" -ge 512 ]; } &&
+            [ $((DISK_ESP + value + 4096)) -le "$total" ]; then
+            DISK_SWAP=$value
+            break
+        fi
+        ERROR="Use 0 or at least 512 MiB, leaving at least 4 GiB for the system."
+    done
+
+    section 5 "Encryption" "Encrypt the root filesystem with LUKS."
+    keys back
+    choose "" "No encryption" "LUKS (root)"
+    rc=$?
+    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+    if [ "$MENU_RESULT" = "LUKS (root)" ]; then
+        while true; do
+            section 5 "Encryption" "Set the disk encryption passphrase."
+            keys back confirm form
+            ask_password "Encryption password" "Passphrase"
+            rc=$?
+            case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+            pass="$INPUT_RESULT"
+            ask_password "Confirm password" "Passphrase"
+            rc=$?
+            case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+            confirm="$INPUT_RESULT"
+            if [ ${#pass} -ge 8 ] && [ "$pass" = "$confirm" ]; then
+                printf '%s' "$pass" > "$LUKS_KEY"
+                chmod 600 "$LUKS_KEY"
+                pass=""
+                confirm=""
+                DISK_ENCRYPT=1
+                DISK_HOME=0
+                DISK_HOME_SIZE=0
+                return 0
+            fi
+            if [ ${#pass} -lt 8 ]; then
+                ERROR="The passphrase must have at least 8 characters."
+            else
+                ERROR="The passphrases do not match."
+            fi
+        done
+    fi
+    DISK_ENCRYPT=0
+    rm -f "$LUKS_KEY" 2>/dev/null || true
+
+    section 5 "Home partition" "Separate /home from the root filesystem."
+    keys back
+    choose "" "No separate /home" "Separate /home"
+    rc=$?
+    case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+    if [ "$MENU_RESULT" = "Separate /home" ]; then
+        while true; do
+            section 5 "Home partition" "Size of the separate /home partition."
+            keys back confirm form
+            input "Home size (MiB)" "20480" "20480"
+            rc=$?
+            case $rc in 130) return 130 ;; 2) return 2 ;; 1) return 1 ;; esac
+            value="$INPUT_RESULT"
+            if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -ge 2048 ] &&
+                [ $((DISK_ESP + DISK_SWAP + value + 4096)) -le "$total" ]; then
+                DISK_HOME=1
+                DISK_HOME_SIZE=$value
+                break
+            fi
+            ERROR="Use at least 2048 MiB, leaving at least 4 GiB for root."
+        done
+    else
+        DISK_HOME=0
+        DISK_HOME_SIZE=0
+    fi
+    return 0
+}
+
 disk_form() {
     section 5 "Target disk" "Everything on the selected disk will be erased."
     keys back
-    local root live line device options=() choice
+    local root live line device options=() choice rc
     root=$(root_disk)
     live=$(live_disk)
     while IFS= read -r line; do
@@ -1033,16 +1174,54 @@ disk_form() {
     [ ${#options[@]} -gt 0 ] || fail "No installable disks found."
     MENU_SELECTED="$disk_line"
     choose "" "${options[@]}"
-    case $? in
+    rc=$?
+    case $rc in
         130) FORM_RESULT=2; return ;;
         2) FORM_RESULT=3; return ;;
-        0) ;;
-        *) FORM_RESULT=1; return ;;
+        1) FORM_RESULT=1; return ;;
     esac
     choice="$MENU_RESULT"
     disk_line="$choice"
     disk=${choice%% *}
-    FORM_RESULT=0
+
+    while true; do
+        section 5 "Disk layout" "Choose how to use $disk."
+        keys back
+        choose "" "Automatic (best effort)" "Custom layout"
+        rc=$?
+        case $rc in
+            130) FORM_RESULT=2; return ;;
+            2) FORM_RESULT=3; return ;;
+            1) FORM_RESULT=1; return ;;
+        esac
+        choice="$MENU_RESULT"
+        case "$choice" in
+            "Automatic (best effort)")
+                DISK_MODE=auto
+                DISK_ESP=1024
+                DISK_FS=ext4
+                DISK_SWAP=0
+                DISK_ENCRYPT=0
+                DISK_HOME=0
+                DISK_HOME_SIZE=0
+                rm -f "$LUKS_KEY" 2>/dev/null || true
+                FORM_RESULT=0
+                return
+                ;;
+            "Custom layout")
+                disk_custom_layout
+                rc=$?
+                case $rc in
+                    130) FORM_RESULT=2; return ;;
+                    2) FORM_RESULT=3; return ;;
+                    1) continue ;;
+                esac
+                DISK_MODE=custom
+                FORM_RESULT=0
+                return
+                ;;
+        esac
+    done
 }
 
 user_form() {
@@ -1156,14 +1335,27 @@ review_form() {
 
 write_config() {
     python3 - "$CONFIG" "$locale" "$timezone" "$keyboard" "$disk" \
+        "$DISK_MODE" "$DISK_ESP" "$DISK_FS" "$DISK_SWAP" "$DISK_ENCRYPT" \
+        "$DISK_HOME" "$DISK_HOME_SIZE" \
         "$username" "$full_name" "$hostname" "$password_hash" <<'PY'
 import json
 import sys
 
-path, locale, timezone, keyboard, disk, username, full_name, hostname, password_hash = sys.argv[1:]
+(path, locale, timezone, keyboard, disk, disk_mode, disk_esp, disk_fs,
+ disk_swap, disk_encrypt, disk_home, disk_home_size, username, full_name,
+ hostname, password_hash) = sys.argv[1:]
 
 data = {
-    "disk": disk,
+    "disk": {
+        "device": disk,
+        "mode": disk_mode,
+        "espMiB": int(disk_esp),
+        "rootFs": disk_fs,
+        "swapMiB": int(disk_swap),
+        "encrypt": bool(int(disk_encrypt)),
+        "separateHome": bool(int(disk_home)),
+        "homeMiB": int(disk_home_size),
+    },
     "language": {
         "locale": locale,
         "timezone": timezone,
