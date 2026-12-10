@@ -9,6 +9,8 @@ amd-ucode
 mkinitcpio
 archlinux-keyring
 pacman-mirrorlist
+base-devel
+git
 sudo
 nano
 vim
@@ -68,6 +70,7 @@ upower
 power-profiles-daemon
 
 fastfetch
+flatpak
 
 adw-gtk-theme
 adwaita-icon-theme

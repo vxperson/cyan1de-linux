@@ -57,6 +57,7 @@ and are applied during installation.
 - Launcher with apps, files, calculator results, web search, clipboard history
   and an emoji picker
 - Ten workspaces, a scratchpad and keyboard-driven window control
+- Package store for pacman, AUR and Flatpak, with a terminal fallback for AUR
 - Replay clips, screen recording and Discord rich presence
 - NetworkManager, PipeWire, BlueZ, UPower, portals and a polkit agent
 - Alacritty, Nautilus, Firefox, GNOME Text Editor, Loupe and Papers
