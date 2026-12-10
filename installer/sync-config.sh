@@ -173,6 +173,12 @@ GID_NUM="$(awk -F: -v u="$USER_NAME" '$1==u {print $4}' "$ROOT/etc/passwd")"
 
 # Keep /etc/skel clean for users created after installation.
 SKEL="$ROOT/etc/skel"
+if [ -d "$EXTRAS/applications" ]; then
+    install -d "$HOME_DIR/.local/share/applications" "$SKEL/.local/share/applications"
+    cp -a "$EXTRAS/applications/." "$HOME_DIR/.local/share/applications/"
+    cp -a "$EXTRAS/applications/." "$SKEL/.local/share/applications/"
+    chown -R "$UID_NUM:$GID_NUM" "$HOME_DIR/.local/share/applications"
+fi
 rm -rf "$SKEL/.config/quickshell" "$SKEL/.config/hypr" "$SKEL/.config/cyan1de"
 mkdir -p "$SKEL/.config"
 rsync -a "$SNAPSHOT/quickshell/" "$SKEL/.config/quickshell/"

@@ -47,6 +47,11 @@ rm -f "$SNAPSHOT/quickshell/notification-history.json" \
 # ---------------------------------------------------------------------------
 cp -a "$PAYLOAD/quickshell/." "$QML/"
 
+# Desktop entries for the installed desktop.
+if [ -d "$SUB/config/applications" ]; then
+    cp -a "$SUB/config/applications" "$EXTRAS/applications"
+fi
+
 # ---------------------------------------------------------------------------
 # Installed-only extras that replace the portable config defaults.
 # ---------------------------------------------------------------------------
