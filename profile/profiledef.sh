@@ -26,4 +26,5 @@ file_permissions=(
   ["/usr/local/lib/cyan1de/sync-config.sh"]="0:0:755"
   ["/usr/local/lib/cyan1de/sysinfo.sh"]="0:0:755"
   ["/usr/local/lib/cyan1de/tui.sh"]="0:0:755"
+  ["/usr/share/cyan1de/config-snapshot/quickshell/store/askpass.sh"]="0:0:755"
 )

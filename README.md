@@ -17,7 +17,7 @@ Version 1.0, 1.1 GB:
 <https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.10-x86_64.iso>
 
 ```
-SHA-256  e61dad148a6605eb5f06c8cd521e198c9ff10db5b6f5382c13f6ca3c88843f91
+SHA-256  33f43b021f634d8ebed1ab74c155f66f65b44f43f45d4dbb1dfcd0f8a6fa2696
 ```
 
 ```sh
@@ -57,7 +57,7 @@ and are applied during installation.
 - Launcher with apps, files, calculator results, web search, clipboard history
   and an emoji picker
 - Ten workspaces, a scratchpad and keyboard-driven window control
-- Package store for pacman, AUR and Flatpak, with a terminal fallback for AUR
+- Package store for pacman, AUR and Flatpak, with in-app authentication
 - Replay clips, screen recording and Discord rich presence
 - NetworkManager, PipeWire, BlueZ, UPower, portals and a polkit agent
 - Alacritty, Nautilus, Firefox, GNOME Text Editor, Loupe and Papers
