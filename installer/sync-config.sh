@@ -104,6 +104,11 @@ for item in hypridle.conf keybindings.lua autostart.lua; do
     install -Dm0644 "$EXTRAS/$item" "$dest"
 done
 
+# Archives and rsync can drop the executable bit on shipped helper scripts.
+if [ -d "$CONFIG/quickshell" ]; then
+    find "$CONFIG/quickshell" -type f -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true
+fi
+
 # Install our fastfetch configuration for this user as well. The global
 # /etc/fastfetch copy is already present; this makes it survive a user
 # config directory reset and gives skel the same setup.
