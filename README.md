@@ -14,14 +14,14 @@ configuration, pinned as a submodule.
 
 Version 1.0, 1.1 GB:
 
-<https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.09-x86_64.iso>
+<https://github.com/vxperson/cyan1de-linux/releases/download/v1.0/cyan1de-linux-2026.12.10-x86_64.iso>
 
 ```
-SHA-256  17d16733e87779ae008f353946fcbf71e49c152ab0f6919c8c694ab86cfa745d
+SHA-256  e61dad148a6605eb5f06c8cd521e198c9ff10db5b6f5382c13f6ca3c88843f91
 ```
 
 ```sh
-sha256sum cyan1de-linux-2026.12.09-x86_64.iso
+sha256sum cyan1de-linux-2026.12.10-x86_64.iso
 ```
 
 The ISO is not GPG-signed. UEFI only, systemd-boot, x86_64.
